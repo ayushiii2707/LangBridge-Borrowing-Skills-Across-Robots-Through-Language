@@ -142,7 +142,7 @@ def main(pilot_note=None):
         c = Counter(r["primary"] for r in se if not r["success"])
         P(f"| {key} | {names.get(key, key)} | {frac(sum(r['success'] for r in se), len(se))} | {dict(c)} |")
     P("\nWhy the sweep uses recipe C/D: it is the simplest setup that reached the best seen-combination dev success (11/30). Two things were tried and did **not** help: "
-      "adding Panda data (D, 11/30) and a trained keypoint branch (E, 8/30). Diagnosis on dev (scripts/diag_close.py): grasps succeed when the gripper is within about 2 cm "
+      "adding Panda data (D, 11/30) and a trained keypoint branch (E, 8/30). Diagnosis on dev (a one-off script, since removed from the repository, so these grasp-offset figures are not reproducible from this checkout): grasps succeed when the gripper is within about 2 cm "
       "sideways of the cube when it closes (median 1.5 cm); failed grasps close at a median 4 cm off, so the remaining failures are mostly imprecise approach, not premature closing. "
       "The keypoint branch did not reduce that error (median 4.4 cm). The Sawyer set has only 40 distinct layouts, so limited layout diversity is the leading, untested explanation.\n")
     # ---------------- expert readiness
