@@ -17,6 +17,7 @@ from xemb.backbone import FEAT_DIR  # noqa: E402
 from xemb.data import build_pools, Pool, select_episodes, combo_idx, CONDITIONS  # noqa: E402
 from xemb.policy import XEmbPolicy, masked_huber  # noqa: E402
 from xemb.env import COMBOS  # noqa: E402
+from xemb.textbank import TextBank  # noqa: E402
 
 DEV = "mps" if torch.backends.mps.is_available() else "cpu"
 
@@ -35,7 +36,7 @@ def eval_pool(model, pool, tt, tm, bs=512):
     tot, n = 0.0, 0.0
     for k in range(0, len(pool), bs):
         b = pool.batch(np.arange(k, min(k + bs, len(pool))), tt, tm, DEV)
-        pred = model(b["vis"], b["txt"], b["txt_mask"], b["prop"], b["emb"])
+        pred = model(b["vis"], b["txt"], b["txt_mask"], b["prop"], b["emb"], b["txt_idx"])
         tgt = model.norm_actions(b["target"], b["emb"])
         tot += float(masked_huber(pred, tgt, b["mask"])) * float(b["mask"].sum()); n += float(b["mask"].sum())
     model.train()
@@ -47,6 +48,8 @@ def main():
     ap.add_argument("--condition", default="joint_correct", choices=CONDITIONS)
     ap.add_argument("--seed", type=int, default=17)
     ap.add_argument("--budget", type=int, default=0)
+    ap.add_argument("--text_mode", default="lm", choices=["lm", "id"], help="lm: frozen language-model features; id: learned embedding table (baseline)")
+    ap.add_argument("--paraphrase", action="store_true", help="train on several wordings per instruction (needs scripts/cache_text.py)")
     ap.add_argument("--n_panda_layouts", type=int, default=None, help="dose-response: use only the first n Panda layouts (4 demos each)")
     ap.add_argument("--heldout", default="red,right")
     ap.add_argument("--steps", type=int, default=4000)
@@ -69,12 +72,14 @@ def main():
     test_ho = select_episodes(man, "T", "Sawyer", [heldout])
     have = all(os.path.exists(e["path"].replace("data/episodes", FEAT_DIR).replace(".npz", ".npy")) for e in test_ho)
     test_ho_pool = Pool(test_ho, [combo_idx(e) for e in test_ho], emb=1) if have else None
-    model = XEmbPolicy(d=a.d, layers=a.layers, heads=a.d // 64, n_vis=pools["sawyer"].feats.shape[1], dropout=0.1).to(DEV)
+    model = XEmbPolicy(d=a.d, layers=a.layers, heads=a.d // 64, n_vis=pools["sawyer"].feats.shape[1], dropout=0.1, text_mode=a.text_mode).to(DEV)
     fit_norm(model, pools)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / 200) * 0.5 * (1 + np.cos(np.pi * min(s, a.steps) / a.steps)))
     rng_s = np.random.default_rng(a.seed * 1000 + 1)
     rng_p = np.random.default_rng(a.seed * 1000 + 2)
+    rng_t = np.random.default_rng(a.seed * 1000 + 3)   # wording sampler: separate stream, never perturbs frame sampling
+    bank = TextBank.phrasings("train") if a.paraphrase else None
     use_p = "panda" in pools
     bs_s = a.bs_s + (a.bs_p if a.condition == "sawyer_only_matched" else 0)
     cond_dir = a.condition + (f"_p{a.n_panda_layouts}" if a.n_panda_layouts is not None else "")
@@ -91,7 +96,10 @@ def main():
             bs.append(pools["panda"].batch(rng_p.integers(0, len(pools["panda"]), a.bs_p), tt, tm, DEV))
         # different text lengths are padded to the same L (text.pt is padded jointly)
         b = {k: torch.cat([x[k] for x in bs]) for k in bs[0]}
-        pred = model(b["vis"], b["txt"], b["txt_mask"], b["prop"], b["emb"])
+        if bank is not None:
+            tk, mk = bank.lookup(b["txt_idx"].cpu().numpy(), rng_t)
+            b["txt"], b["txt_mask"] = tk.to(DEV), mk.to(DEV)
+        pred = model(b["vis"], b["txt"], b["txt_mask"], b["prop"], b["emb"], b["txt_idx"])
         loss = masked_huber(pred, model.norm_actions(b["target"], b["emb"]), b["mask"])
         opt.zero_grad(); loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)

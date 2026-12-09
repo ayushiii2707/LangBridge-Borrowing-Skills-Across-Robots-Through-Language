@@ -16,7 +16,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install light dependencies
-        run: pip install pytest numpy scipy
+        run: |
+          pip install pytest numpy scipy
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Byte-compile every Python file
         run: python -m compileall -q xemb scripts tests
       - name: Unit tests (label interventions, analysis maths)

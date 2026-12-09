@@ -16,11 +16,15 @@ N_EMB = 2  # 0 = Panda, 1 = Sawyer
 
 
 class XEmbPolicy(nn.Module):
-    def __init__(self, d=256, layers=4, heads=4, n_vis=16, feat_dim=960, prop_dim=9, act_dim=4, max_txt=32, dropout=0.1):
+    def __init__(self, d=256, layers=4, heads=4, n_vis=16, feat_dim=960, prop_dim=9, act_dim=4, max_txt=32, dropout=0.1, text_mode="lm"):
         super().__init__()
-        self.cfg = dict(d=d, layers=layers, heads=heads, n_vis=n_vis, feat_dim=feat_dim, prop_dim=prop_dim, act_dim=act_dim, max_txt=max_txt)
+        self.cfg = dict(d=d, layers=layers, heads=heads, n_vis=n_vis, feat_dim=feat_dim, prop_dim=prop_dim, act_dim=act_dim, max_txt=max_txt, text_mode=text_mode)
         self.vis_proj = nn.Sequential(nn.LayerNorm(feat_dim), nn.Linear(feat_dim, d))
+        # text_mode "lm": frozen language-model token features. "id": a learned embedding of the instruction index
+        # (blank = index 4); the table-lookup baseline that shows whether the language model is needed at all.
+        self.text_mode = text_mode
         self.txt_proj = nn.Sequential(nn.LayerNorm(feat_dim), nn.Linear(feat_dim, d))
+        self.id_emb = nn.Embedding(5, d)
         self.state_adapters = nn.ModuleList([nn.Sequential(nn.Linear(prop_dim, d), nn.GELU(), nn.Linear(d, d)) for _ in range(N_EMB)])
         self.emb_token = nn.Embedding(N_EMB, d)
         self.queries = nn.Parameter(torch.randn(CHUNK, d) * 0.02)
@@ -35,12 +39,18 @@ class XEmbPolicy(nn.Module):
         self.register_buffer("prop_mean", torch.zeros(N_EMB, prop_dim)); self.register_buffer("prop_std", torch.ones(N_EMB, prop_dim))
         self.register_buffer("act_mean", torch.zeros(N_EMB, act_dim)); self.register_buffer("act_std", torch.ones(N_EMB, act_dim))
 
-    def forward(self, vis, txt, txt_mask, prop, emb):
+    def forward(self, vis, txt, txt_mask, prop, emb, txt_idx=None):
         B = vis.shape[0]
         prop_n = (prop - self.prop_mean[emb]) / self.prop_std[emb]
         st = torch.stack([self.state_adapters[e](prop_n) for e in range(N_EMB)], 1)[torch.arange(B), emb]
-        L = txt.shape[1]
-        toks = [self.txt_proj(txt) + self.txt_pos[:L] + self.type_emb.weight[0],
+        if self.text_mode == "id":
+            t_tok = self.id_emb(txt_idx)[:, None]
+            txt_mask = torch.ones(B, 1, dtype=torch.bool, device=vis.device)
+            L = 1
+        else:
+            t_tok = self.txt_proj(txt) + self.txt_pos[: txt.shape[1]]
+            L = txt.shape[1]
+        toks = [t_tok + self.type_emb.weight[0],
                 self.vis_proj(vis) + self.vis_pos + self.type_emb.weight[1],
                 (st + self.type_emb.weight[2])[:, None],
                 (self.emb_token(emb) + self.type_emb.weight[3])[:, None]]

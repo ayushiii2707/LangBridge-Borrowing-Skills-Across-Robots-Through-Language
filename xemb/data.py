@@ -65,7 +65,7 @@ class Pool:
     def batch(self, idx, text_tok, text_mask, device):
         idx = torch.as_tensor(idx)
         t = self.txt[idx]
-        return dict(vis=self.feats[idx].to(device).float(), txt=text_tok[t].to(device).float(), txt_mask=text_mask[t].to(device),
+        return dict(txt_idx=t.to(device), vis=self.feats[idx].to(device).float(), txt=text_tok[t].to(device).float(), txt_mask=text_mask[t].to(device),
                     prop=self.prop[idx].to(device), emb=torch.full((len(idx),), self.emb, device=device, dtype=torch.long),
                     target=self.chunk[idx].to(device), mask=self.mask[idx].to(device))
 

@@ -39,13 +39,7 @@ CONTROL_FREQ = 20
 HORIZON = 200
 SETTLE_STEPS = 10
 
-COLORS = ("red", "blue")
-TRAYS = ("left", "right")
-COMBOS = [(c, t) for c in COLORS for t in TRAYS]
-
-
-def instruction_text(color: str, tray: str) -> str:
-    return f"Put the {color} cube in the {tray} tray."
+from .tasks import COLORS, TRAYS, COMBOS, instruction_text  # noqa: E402,F401  (dependency-free task definitions)
 
 
 @dataclass(frozen=True)

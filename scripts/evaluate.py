@@ -18,6 +18,7 @@ from xemb.env import TwoCubeTrays, Layout, Evaluator, COMBOS, HORIZON, image, pr
 from xemb.backbone import FrozenBackbone  # noqa: E402
 from xemb.policy import XEmbPolicy, EXEC  # noqa: E402
 from xemb.data import BLANK  # noqa: E402
+from xemb.textbank import TextBank  # noqa: E402
 
 DEV = "mps" if torch.backends.mps.is_available() else "cpu"
 
@@ -38,6 +39,7 @@ def main():
     ap.add_argument("--group", type=int, default=3, help="layouts per lockstep group")
     ap.add_argument("--robot", default="Sawyer")
     ap.add_argument("--only", default="", help="comma list of layout ids to evaluate (default: the first n_layouts)")
+    ap.add_argument("--phrasing", default="canonical", choices=["canonical", "train", "test"], help="instruction wordings at evaluation; test = wordings never seen in training")
     ap.add_argument("--tag_suffix", default="")
     ap.add_argument("--save_video", default=None, help="comma list of layout ids to save frames for")
     a = ap.parse_args()
@@ -50,6 +52,7 @@ def main():
         lays = [L for L in json.load(open("data/manifests/eval_layouts.json"))[a.split] if L["layout_id"] in set(a.only.split(","))]
     text = torch.load(f"{FEAT_DIR}/text.pt")
     tt, tm = text["tokens"].float(), text["mask"]
+    bank = None if a.phrasing == "canonical" else TextBank.phrasings(a.phrasing)
     bb = FrozenBackbone(device=DEV)
     pol = load_policy(f"{a.run}/{a.ckpt}")
     _ck = torch.load(f"{a.run}/{a.ckpt}", map_location="cpu")
@@ -87,7 +90,12 @@ def main():
                     vis = bb.encode_images(imgs).float()
                     prop = torch.from_numpy(np.stack([proprio(obs[i]) for i in need])).to(DEV)
                     emb = torch.full((len(need),), emb_id, device=DEV, dtype=torch.long)
-                    an = pol(vis, tt[tidx].to(DEV), tm[tidx].to(DEV), prop, emb)
+                    if bank is None:
+                        ttok, tmask = tt[tidx], tm[tidx]
+                    else:   # wording = layout number mod wording count, so each instruction meets every wording across layouts
+                        ks = [int(slots[i][0]["layout_id"][1:]) for i in need]
+                        ttok, tmask = bank.lookup(tidx.numpy(), None, k=ks)
+                    an = pol(vis, ttok.to(DEV), tmask.to(DEV), prop, emb, tidx.to(DEV))
                     act = pol.denorm(an, emb).clamp(-1, 1).cpu().numpy()
                 if DEV == "mps": torch.mps.synchronize()
                 dt = (time.perf_counter() - ts) * 1000 / len(need)
