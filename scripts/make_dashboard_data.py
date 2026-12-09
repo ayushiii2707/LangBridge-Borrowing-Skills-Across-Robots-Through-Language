@@ -27,7 +27,9 @@ for c in CONDS:
             cells[f"{c}/{s}"] = None; continue
         h = [x for x in r if x["is_heldout"]]; se = [x for x in r if not x["is_heldout"]]
         fails = {k: sum(x[k] for x in h) for k in ("wrong_object", "wrong_tray", "no_grasp", "dropped", "timeout")}
-        cells[f"{c}/{s}"] = dict(held=sum(x["success"] for x in h), held_n=len(h), seen=sum(x["success"] for x in se), seen_n=len(se), fails=fails)
+        ground = sum((not x["success"]) and x["primary"] in ("wrong_object", "wrong_tray") for x in h)
+        motor = sum((not x["success"]) and x["primary"] in ("no_grasp", "dropped", "timeout") for x in h)
+        cells[f"{c}/{s}"] = dict(held=sum(x["success"] for x in h), held_n=len(h), seen=sum(x["success"] for x in se), seen_n=len(se), fails=fails, ground=ground, motor=motor)
 
 
 def contrast(a, b):

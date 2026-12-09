@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # v1 pilot sweep (kept so the pilot can be reproduced; the pre-registered sweep is scripts/sweep_v2.sh).
-#   STEPS=4000 N_LAYOUTS=50 scripts/sweep.sh [stage...]
+#   STEPS=4000 N_LAYOUTS=50 scripts/sweep_v1.sh [stage...]
 # Stages: primary (conds 1-4 x 3 seeds, 0 demos) | controls (vision_only, matched) | budgets (5, 20)
 set -uo pipefail
 cd "$(dirname "$0")/.."; source .venv/bin/activate
