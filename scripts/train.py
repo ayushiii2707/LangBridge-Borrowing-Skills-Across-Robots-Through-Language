@@ -1,7 +1,6 @@
 """One-command training.
 
 python scripts/train.py --condition joint_correct --seed 17 [--budget 0] [--heldout red,right]
-python scripts/train.py --overfit            # small-batch overfit sanity check
 
 Matched schedule: Sawyer and Panda sample-index streams come from separate RNGs seeded only by
 --seed, and the model init uses the same seed, so joint_correct / joint_shuffled / joint_blank /
@@ -36,7 +35,7 @@ def eval_pool(model, pool, tt, tm, bs=512):
     tot, n = 0.0, 0.0
     for k in range(0, len(pool), bs):
         b = pool.batch(np.arange(k, min(k + bs, len(pool))), tt, tm, DEV)
-        pred = model(b["vis"], b["txt"], b["txt_mask"], b["prop"], b["emb"], b.get("img"))
+        pred = model(b["vis"], b["txt"], b["txt_mask"], b["prop"], b["emb"])
         tgt = model.norm_actions(b["target"], b["emb"])
         tot += float(masked_huber(pred, tgt, b["mask"])) * float(b["mask"].sum()); n += float(b["mask"].sum())
     model.train()
@@ -55,23 +54,21 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--eval_every", type=int, default=500)
     ap.add_argument("--out", default=None)
-    ap.add_argument("--overfit", action="store_true")
-    ap.add_argument("--cnn", action="store_true", help="add the trained spatial-softmax keypoint branch")
     ap.add_argument("--d", type=int, default=256); ap.add_argument("--layers", type=int, default=4)
     a = ap.parse_args()
     heldout = tuple(a.heldout.split(","))
     torch.manual_seed(a.seed); np.random.seed(a.seed)
     text = torch.load(f"{FEAT_DIR}/text.pt")
     tt, tm = text["tokens"], text["mask"]
-    pools, info = build_pools(a.condition, heldout, a.budget, with_img=a.cnn)
+    pools, info = build_pools(a.condition, heldout, a.budget)
     man = json.load(open("data/manifests/train_episodes.json"))
     seen = [c for c in COMBOS if c != heldout]
     dev_eps = select_episodes(man, "D", "Sawyer", seen)
-    dev_pool = Pool(dev_eps, [combo_idx(e) for e in dev_eps], emb=1, with_img=a.cnn)
+    dev_pool = Pool(dev_eps, [combo_idx(e) for e in dev_eps], emb=1)
     test_ho = select_episodes(man, "T", "Sawyer", [heldout])
     have = all(os.path.exists(e["path"].replace("data/episodes", FEAT_DIR).replace(".npz", ".npy")) for e in test_ho)
-    test_ho_pool = Pool(test_ho, [combo_idx(e) for e in test_ho], emb=1, with_img=a.cnn) if (have and (not a.cnn or all(os.path.exists(e['path'].replace('data/episodes','data/img_small').replace('.npz','.npy')) for e in test_ho))) else None
-    model = XEmbPolicy(d=a.d, layers=a.layers, heads=a.d // 64, n_vis=pools["sawyer"].feats.shape[1], dropout=0.0 if a.overfit else 0.1, use_cnn=a.cnn).to(DEV)
+    test_ho_pool = Pool(test_ho, [combo_idx(e) for e in test_ho], emb=1) if have else None
+    model = XEmbPolicy(d=a.d, layers=a.layers, heads=a.d // 64, n_vis=pools["sawyer"].feats.shape[1], dropout=0.1).to(DEV)
     fit_norm(model, pools)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / 200) * 0.5 * (1 + np.cos(np.pi * min(s, a.steps) / a.steps)))
@@ -83,20 +80,6 @@ def main():
     os.makedirs(out, exist_ok=True)
     n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
     log = dict(args=vars(a), info=info, trainable_params=n_train, device=DEV, curve=[])
-    if a.overfit:
-        fixed = pools["sawyer"].batch(rng_s.integers(0, len(pools["sawyer"]), 64), tt, tm, DEV)
-        before = {n: p.detach().clone() for n, p in model.named_parameters()}
-        for s in range(600):
-            pred = model(fixed["vis"], fixed["txt"], fixed["txt_mask"], fixed["prop"], fixed["emb"], fixed.get("img"))
-            loss = masked_huber(pred, model.norm_actions(fixed["target"], fixed["emb"]), fixed["mask"])
-            opt.zero_grad(); loss.backward(); opt.step()
-            if s % 100 == 0 or s == 599:
-                print(f"overfit step {s} loss {loss.item():.5f}")
-        changed = [n for n, p in model.named_parameters() if not torch.equal(before[n], p.detach())]
-        unchanged = [n for n, p in model.named_parameters() if torch.equal(before[n], p.detach())]
-        print(f"params updated: {len(changed)}/{len(before)}; unchanged: {unchanged}")
-        json.dump(dict(final_loss=loss.item(), updated=len(changed), total=len(before), unchanged=unchanged), open(f"{out}/overfit.json", "w"), indent=1)
-        return
     t0 = time.time(); best = (1e9, -1)
     if DEV == "mps":
         torch.mps.reset_peak_memory_stats() if hasattr(torch.mps, "reset_peak_memory_stats") else None
@@ -106,7 +89,7 @@ def main():
             bs.append(pools["panda"].batch(rng_p.integers(0, len(pools["panda"]), a.bs_p), tt, tm, DEV))
         # different text lengths are padded to the same L (text.pt is padded jointly)
         b = {k: torch.cat([x[k] for x in bs]) for k in bs[0]}
-        pred = model(b["vis"], b["txt"], b["txt_mask"], b["prop"], b["emb"], b.get("img"))
+        pred = model(b["vis"], b["txt"], b["txt_mask"], b["prop"], b["emb"])
         loss = masked_huber(pred, model.norm_actions(b["target"], b["emb"]), b["mask"])
         opt.zero_grad(); loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
