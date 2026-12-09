@@ -23,12 +23,15 @@ GROUND = {"wrong_object", "wrong_tray"}
 NB = 10000
 
 
-def load(heldout, budget):
+def load(heldout, budget, data="v1", folder="results/rollouts"):
+    """Rows keyed by (variant, seed). `variant` is the run's condition folder (e.g. joint_correct, joint_correct_p50,
+    joint_correct_idtext); rollouts written before data v2 have no such field and fall back to `condition`."""
     rows = defaultdict(list)
-    for f in sorted(glob.glob(f"results/rollouts/test_Sawyer_{heldout}_b{budget}_*.jsonl")):
+    infix = "" if data == "v1" else f"{data}_"
+    for f in sorted(glob.glob(f"{folder}/test_Sawyer_{infix}{heldout}_b{budget}_*.jsonl")):
         for line in open(f):
             r = json.loads(line)
-            rows[(r["condition"], r["train_seed"])].append(r)
+            rows[(r.get("variant", r["condition"]), r["train_seed"])].append(r)
     return rows
 
 
@@ -84,10 +87,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--heldout", default="red-right")
     ap.add_argument("--budget", type=int, default=0)
+    ap.add_argument("--data", default="v1", choices=["v1", "v2"])
+    ap.add_argument("--folder", default="results/rollouts", help="e.g. results/aux_rollouts for wording-test evaluations")
     ap.add_argument("--out", default="results/ANALYSIS.md")
     a = ap.parse_args()
-    rows = load(a.heldout, a.budget)
-    conds = [c for c in CONDS if any(k[0] == c for k in rows)]
+    rows = load(a.heldout, a.budget, a.data, a.folder)
+    seen_variants = {k[0] for k in rows}
+    conds = [c for c in CONDS if c in seen_variants] + sorted(seen_variants - set(CONDS))
     seeds_of = {c: sorted(s for (cc, s) in rows if cc == c) for c in conds}
     rng = np.random.default_rng(0)
     L = []

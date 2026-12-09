@@ -19,6 +19,7 @@ from xemb.backbone import FrozenBackbone  # noqa: E402
 from xemb.policy import XEmbPolicy, EXEC  # noqa: E402
 from xemb.data import BLANK  # noqa: E402
 from xemb.textbank import TextBank  # noqa: E402
+from xemb.splits import manifest_paths  # noqa: E402
 
 DEV = "mps" if torch.backends.mps.is_available() else "cpu"
 
@@ -47,9 +48,10 @@ def main():
     cond, seed = log["args"]["condition"], log["args"]["seed"]
     heldout = tuple(log["args"]["heldout"].split(","))
     budget = log["args"]["budget"]
-    lays = json.load(open("data/manifests/eval_layouts.json"))[a.split][: a.n_layouts]
+    ev_all = json.load(open(manifest_paths(log["args"].get("data", "v1"))[1]))[a.split]   # logs from before data v2 omit the key: v1
+    lays = ev_all[: a.n_layouts]
     if a.only:
-        lays = [L for L in json.load(open("data/manifests/eval_layouts.json"))[a.split] if L["layout_id"] in set(a.only.split(","))]
+        lays = [L for L in ev_all if L["layout_id"] in set(a.only.split(","))]
     text = torch.load(f"{FEAT_DIR}/text.pt")
     tt, tm = text["tokens"].float(), text["mask"]
     bank = None if a.phrasing == "canonical" else TextBank.phrasings(a.phrasing)
@@ -61,7 +63,7 @@ def main():
         add_lora(bb, _ck["lora_cfg"]["r"], _ck["lora_cfg"]["alpha"]); bb.vlm.vision_model.load_state_dict(_ck["lora_state"], strict=False)
     emb_id = int(a.robot == "Sawyer")
     envs = [TwoCubeTrays(a.robot, img_size=384) for _ in range(a.group * 4)]
-    tag = f"{a.split}_{a.robot}_{a.run.replace('runs/', '').replace('/', '_')}"
+    tag = f"{a.split}_{a.robot}_{a.run.replace('runs_v2/', 'v2/').replace('runs/', '').replace('/', '_')}"
     tag += a.tag_suffix
     outdir = "results/aux_rollouts" if a.tag_suffix else "results/rollouts"   # auxiliary runs (demo clips) never mix into the main results
     os.makedirs(outdir, exist_ok=True)
@@ -113,7 +115,7 @@ def main():
                 break
         for i, (L, c, t) in enumerate(slots):
             lab = evs[i].labels()
-            row = dict(condition=cond, train_seed=seed, heldout=f"{heldout[0]}->{heldout[1]}", target_budget=budget,
+            row = dict(condition=cond, variant=a.run.rstrip('/').split('/')[-2], data=log["args"].get("data", "v1"), phrasing=a.phrasing, train_seed=seed, heldout=f"{heldout[0]}->{heldout[1]}", target_budget=budget,
                        ckpt=a.ckpt, split=a.split, robot=a.robot, layout_id=L["layout_id"], color=c, tray=t,
                        instruction=f"{c}->{t}", is_heldout=(c, t) == heldout, steps=evs[i].steps,
                        init_state_hash=hashes[i], latency_ms_per_call_batched=float(np.mean(lat[i])), n_policy_calls=len(lat[i]), **lab)

@@ -17,6 +17,7 @@ from xemb.backbone import FEAT_DIR  # noqa: E402
 from xemb.data import build_pools, Pool, select_episodes, combo_idx, CONDITIONS  # noqa: E402
 from xemb.policy import XEmbPolicy, masked_huber  # noqa: E402
 from xemb.env import COMBOS  # noqa: E402
+from xemb.splits import manifest_paths  # noqa: E402
 from xemb.textbank import TextBank  # noqa: E402
 
 DEV = "mps" if torch.backends.mps.is_available() else "cpu"
@@ -48,6 +49,7 @@ def main():
     ap.add_argument("--condition", default="joint_correct", choices=CONDITIONS)
     ap.add_argument("--seed", type=int, default=17)
     ap.add_argument("--budget", type=int, default=0)
+    ap.add_argument("--data", default="v1", choices=["v1", "v2"], help="data version; v2 has 120 Sawyer and 100 test layouts (see xemb/splits.py)")
     ap.add_argument("--text_mode", default="lm", choices=["lm", "id"], help="lm: frozen language-model features; id: learned embedding table (baseline)")
     ap.add_argument("--paraphrase", action="store_true", help="train on several wordings per instruction (needs scripts/cache_text.py)")
     ap.add_argument("--n_panda_layouts", type=int, default=None, help="dose-response: use only the first n Panda layouts (4 demos each)")
@@ -64,8 +66,8 @@ def main():
     torch.manual_seed(a.seed); np.random.seed(a.seed)
     text = torch.load(f"{FEAT_DIR}/text.pt")
     tt, tm = text["tokens"], text["mask"]
-    pools, info = build_pools(a.condition, heldout, a.budget, n_panda_layouts=a.n_panda_layouts)
-    man = json.load(open("data/manifests/train_episodes.json"))
+    pools, info = build_pools(a.condition, heldout, a.budget, manifest=manifest_paths(a.data)[0], n_panda_layouts=a.n_panda_layouts)
+    man = json.load(open(manifest_paths(a.data)[0]))
     seen = [c for c in COMBOS if c != heldout]
     dev_eps = select_episodes(man, "D", "Sawyer", seen)
     dev_pool = Pool(dev_eps, [combo_idx(e) for e in dev_eps], emb=1)
@@ -83,7 +85,10 @@ def main():
     use_p = "panda" in pools
     bs_s = a.bs_s + (a.bs_p if a.condition == "sawyer_only_matched" else 0)
     cond_dir = a.condition + (f"_p{a.n_panda_layouts}" if a.n_panda_layouts is not None else "")
-    out = a.out or f"runs/{a.heldout.replace(',', '-')}/b{a.budget}/{cond_dir}/s{a.seed}"
+    cond_dir += "_idtext" if a.text_mode == "id" else ""
+    cond_dir += "_para" if a.paraphrase else ""
+    root = "runs" if a.data == "v1" else f"runs_{a.data}"
+    out = a.out or f"{root}/{a.heldout.replace(',', '-')}/b{a.budget}/{cond_dir}/s{a.seed}"
     os.makedirs(out, exist_ok=True)
     n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
     log = dict(args=vars(a), info=info, trainable_params=n_train, device=DEV, curve=[])

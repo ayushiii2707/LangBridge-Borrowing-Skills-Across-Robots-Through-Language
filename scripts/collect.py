@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from xemb.env import TwoCubeTrays, Evaluator, COMBOS, HORIZON, instruction_text, image, proprio, encode_jpeg  # noqa: E402
 from xemb.expert import ScriptedExpert  # noqa: E402
-from xemb.splits import layouts, SPLITS  # noqa: E402
+from xemb.splits import layouts, SPLIT_SETS, manifest_paths  # noqa: E402
 
 IMG = 384
 NOISE = 0.1
@@ -70,13 +70,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--small", action="store_true")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--version", default="v1", choices=sorted(SPLIT_SETS), help="v2: 120 Sawyer layouts and 100 test layouts (a superset of v1)")
     a = ap.parse_args()
+    V = a.version
     n_p, n_s = (8, 6) if a.small else (None, None)
-    jobs = [("Panda", L, c, t) for L in layouts("panda_train", n_p) for c, t in COMBOS]
-    jobs += [("Sawyer", L, c, t) for L in layouts("sawyer_train", n_s) for c, t in COMBOS]
+    jobs = [("Panda", L, c, t) for L in layouts("panda_train", n_p, V) for c, t in COMBOS]
+    jobs += [("Sawyer", L, c, t) for L in layouts("sawyer_train", n_s, V) for c, t in COMBOS]
     n_d, n_t = (4, 4) if a.small else (None, None)
-    jobs += [("Sawyer", L, c, t) for L in layouts("dev", n_d) for c, t in COMBOS]
-    jobs += [(r, L, c, t) for r in ("Panda", "Sawyer") for L in layouts("test", n_t) for c, t in COMBOS]
+    jobs += [("Sawyer", L, c, t) for L in layouts("dev", n_d, V) for c, t in COMBOS]
+    jobs += [(r, L, c, t) for r in ("Panda", "Sawyer") for L in layouts("test", n_t, V) for c, t in COMBOS]
     for r in ("Panda", "Sawyer"):
         os.makedirs(f"{OUT}/{r}", exist_ok=True)
     t0 = time.time()
@@ -86,7 +88,7 @@ def main():
             rows.append(r)
             if i % 40 == 0:
                 print(f"{i+1}/{len(jobs)} {time.time()-t0:.0f}s", flush=True)
-        ev_jobs = [(r, L) for s in ("dev", "test") for L in layouts(s) for r in ("Panda", "Sawyer")]
+        ev_jobs = [(r, L) for s in ("dev", "test") for L in layouts(s, None, V) for r in ("Panda", "Sawyer")]
         hashes = pool.map(init_hashes, ev_jobs)
     ok = [r for r in rows if r["path"]]
     failed_attempts = sum(len(r["rejected"]) for r in rows)
@@ -95,19 +97,20 @@ def main():
         for x in r["rejected"]:
             reasons[x["reason"]] = reasons.get(x["reason"], 0) + 1
     man = dict(created=time.strftime("%Y-%m-%d %H:%M:%S"), data_type="scripted simulation data (privileged-state expert)",
-               img_size=IMG, expert_noise=NOISE, splits={k: dict(prefix=v[0], seed_base=v[1], n_layouts=v[2]) for k, v in SPLITS.items()},
+               img_size=IMG, expert_noise=NOISE, data_version=V, splits={k: dict(prefix=v[0], seed_base=v[1], n_layouts=v[2]) for k, v in SPLIT_SETS[V].items()},
                n_jobs=len(jobs), n_accepted=len(ok), n_failed_attempts=failed_attempts, rejection_reasons=reasons,
                unfilled=[r for r in rows if not r["path"]], collection_s=time.time() - t0,
                episodes=sorted(ok, key=lambda r: r["path"]))
     eval_layouts = {}
     for s in ("dev", "test"):
-        eval_layouts[s] = [dict(L.to_dict(), init_state_hash={rb: h for lid, rb, h in hashes if lid == L.layout_id}) for L in layouts(s)]
+        eval_layouts[s] = [dict(L.to_dict(), init_state_hash={rb: h for lid, rb, h in hashes if lid == L.layout_id}) for L in layouts(s, None, V)]
     os.makedirs("data/manifests", exist_ok=True)
     tag = "_small" if a.small else ""
-    json.dump(man, open(f"data/manifests/train_episodes{tag}.json", "w"), indent=1)
-    json.dump(eval_layouts, open(f"data/manifests/eval_layouts{tag}.json", "w"), indent=1)
-    for f in (f"train_episodes{tag}.json", f"eval_layouts{tag}.json"):
-        print(f, hashlib.sha256(open(f"data/manifests/{f}", "rb").read()).hexdigest())
+    tr_path, ev_path = (p.replace(".json", f"{tag}.json") for p in manifest_paths(V))
+    json.dump(man, open(tr_path, "w"), indent=1)
+    json.dump(eval_layouts, open(ev_path, "w"), indent=1)
+    for f in (tr_path, ev_path):
+        print(f, hashlib.sha256(open(f, "rb").read()).hexdigest())
     print(f"accepted {len(ok)}/{len(jobs)}, failed attempts {failed_attempts} {reasons}, {time.time()-t0:.0f}s")
 
 
