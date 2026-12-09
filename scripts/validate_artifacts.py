@@ -32,12 +32,44 @@ def dashboard_data() -> dict:
     return json.loads(raw[len(prefix):].rstrip().removesuffix(";"))
 
 
+MANIFEST = ROOT / "results/rollouts/MANIFEST.sha256"
+
+
+def rollout_hashes() -> dict[str, str]:
+    return {p.name: sha(p) for p in sorted((ROOT / "results/rollouts").glob("*.jsonl"))}
+
+
 def main() -> int:
     errors: list[str] = []
+    if "--write-manifest" in sys.argv:
+        MANIFEST.write_text("".join(f"{h}  {n}\n" for n, h in rollout_hashes().items()))
+        print(f"wrote {MANIFEST.relative_to(ROOT)} ({len(rollout_hashes())} files)")
+        return 0
     data = dashboard_data()
+    # Every published rollout log must match its recorded hash, and no log may be unrecorded (and vice versa).
+    recorded = dict(line.split("  ", 1)[::-1] for line in MANIFEST.read_text().splitlines()) if MANIFEST.exists() else {}
+    actual = rollout_hashes()
+    for name, h in actual.items():
+        if name not in recorded:
+            errors.append(f"rollout log not in MANIFEST.sha256: {name}")
+        elif recorded[name] != h:
+            errors.append(f"rollout log changed since it was recorded: {name}")
+    for name in recorded:
+        if name not in actual:
+            errors.append(f"MANIFEST.sha256 lists a missing rollout log: {name}")
+    # Integrity rule: no published number without its raw log.
+    for key, cell in data["cells"].items():
+        condition, seed = key.rsplit("/", 1)
+        if cell is not None and f"test_Sawyer_red-right_b0_{condition}_s{seed}.jsonl" not in actual:
+            errors.append(f"dashboard publishes {key} but its rollout log is not in the repository")
+    for cond, c in (data.get("contrasts") or {}).items():
+        if c is not None and not any(k.startswith(cond + "/") and v for k, v in data["cells"].items()):
+            errors.append(f"dashboard contrast against {cond} has no underlying cells")
     for name, expected in EXPECTED_MANIFESTS.items():
-        actual = sha(ROOT / "data/manifests" / name)
-        if actual != expected:
+        mpath = ROOT / "data/manifests" / name
+        if not mpath.exists():
+            errors.append(f"missing manifest: {name}")
+        elif sha(mpath) != expected:
             errors.append(f"manifest hash mismatch: {name}")
 
     for path in sorted((ROOT / "results/rollouts").glob("test_Sawyer_red-right_b0_*.jsonl")):

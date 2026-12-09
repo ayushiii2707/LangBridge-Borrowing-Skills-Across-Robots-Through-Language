@@ -20,7 +20,7 @@ from xemb.env import COMBOS  # noqa: E402
 from xemb.splits import manifest_paths  # noqa: E402
 from xemb.textbank import TextBank  # noqa: E402
 
-DEV = "mps" if torch.backends.mps.is_available() else "cpu"
+DEV = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 
 
 def fit_norm(model, pools):
@@ -49,7 +49,7 @@ def main():
     ap.add_argument("--condition", default="joint_correct", choices=CONDITIONS)
     ap.add_argument("--seed", type=int, default=17)
     ap.add_argument("--budget", type=int, default=0)
-    ap.add_argument("--data", default="v1", choices=["v1", "v2"], help="data version; v2 has 120 Sawyer and 100 test layouts (see xemb/splits.py)")
+    ap.add_argument("--data", default="v1", choices=["v1", "lite", "v2"], help="data version (see xemb/splits.py): lite = 50 Panda layouts, v2 = 120 Sawyer / 100 test layouts")
     ap.add_argument("--text_mode", default="lm", choices=["lm", "id"], help="lm: frozen language-model features; id: learned embedding table (baseline)")
     ap.add_argument("--paraphrase", action="store_true", help="train on several wordings per instruction (needs scripts/cache_text.py)")
     ap.add_argument("--n_sawyer_layouts", type=int, default=None, help="layout-diversity study: use only the first n Sawyer layouts")

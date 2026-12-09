@@ -8,7 +8,7 @@ history beyond its action queue, which is empty at the start of each rollout. Re
 predict 8 actions, execute the first 4, observe, replan. Rollouts in a group are stepped in
 lockstep so replanning can be batched; batching does not couple the rollouts.
 """
-import argparse, json, os, sys, time
+import argparse, json, os, re, sys, time
 import numpy as np
 import torch
 
@@ -21,7 +21,7 @@ from xemb.data import BLANK  # noqa: E402
 from xemb.textbank import TextBank  # noqa: E402
 from xemb.splits import manifest_paths  # noqa: E402
 
-DEV = "mps" if torch.backends.mps.is_available() else "cpu"
+DEV = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 
 
 def load_policy(path):
@@ -63,7 +63,7 @@ def main():
         add_lora(bb, _ck["lora_cfg"]["r"], _ck["lora_cfg"]["alpha"]); bb.vlm.vision_model.load_state_dict(_ck["lora_state"], strict=False)
     emb_id = int(a.robot == "Sawyer")
     envs = [TwoCubeTrays(a.robot, img_size=384) for _ in range(a.group * 4)]
-    tag = f"{a.split}_{a.robot}_{a.run.replace('runs_v2/', 'v2/').replace('runs/', '').replace('/', '_')}"
+    tag = f"{a.split}_{a.robot}_{re.sub(r'^runs_(\w+)/', r'\1/', a.run).replace('runs/', '').replace('/', '_')}"
     tag += a.tag_suffix
     outdir = "results/aux_rollouts" if a.tag_suffix else "results/rollouts"   # auxiliary runs (demo clips) never mix into the main results
     os.makedirs(outdir, exist_ok=True)

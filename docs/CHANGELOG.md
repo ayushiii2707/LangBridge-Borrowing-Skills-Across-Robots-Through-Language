@@ -6,3 +6,7 @@ Entries record changes to protocol or conclusions after the first v2 run. Nothin
   Re-analysis of v1 logs with the motor/grounding decomposition (`results/ANALYSIS.md`) revised an earlier reading: the v1
   gain of joint-correct over Sawyer-only is carried by fewer grounding errors (9.3% -> 1.3%) while the motor-error rate is
   unchanged (69% vs 66%), so it is not "general competence" as first read from success rates alone. It rests on 3 seeds and is not significant.
+- 2026-12-09: Integrity fix. The earlier README, `docs/figures/results.png` and the site published a vision-only result (0/50, one seed,
+  a +32 pp contrast) whose rollout log was never committed, while `results/REPORT.md` said "not run". It was removed from every
+  published surface. New rules, enforced by `scripts/validate_artifacts.py` and CI: every dashboard cell must have its rollout log;
+  every rollout log must match `results/rollouts/MANIFEST.sha256`; the README results table is generated from the logs and CI fails on drift.

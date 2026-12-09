@@ -16,6 +16,12 @@ SPLIT_SETS = {
         "dev": ("D", 300_000, 20),
         "test": ("T", 400_000, 50),
     },
+    "lite": {                                 # fits an 8 GB laptop: half the Panda data, 10 dev layouts; subsets of v1
+        "panda_train": ("P", 100_000, 50),
+        "sawyer_train": ("S", 200_000, 40),
+        "dev": ("D", 300_000, 10),
+        "test": ("T", 400_000, 50),
+    },
     "v2": {
         "panda_train": ("P", 100_000, 100),
         "sawyer_train": ("S", 200_000, 120),  # 3x the Sawyer layout diversity: tests the layout-diversity explanation of weak grasping

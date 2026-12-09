@@ -83,18 +83,58 @@ def hier_bootstrap(a_rows, b_rows, seeds, rng, key="success"):
     return pt, np.percentile(ds, 2.5), np.percentile(ds, 97.5), len(seeds), len(lays)
 
 
+README_START, README_END = "<!-- RESULTS:START -->", "<!-- RESULTS:END -->"
+
+
+def results_table(rows, conds):
+    """The headline table embedded in the README. Only conditions with logged rollouts appear."""
+    seeds_of = {c: sorted(s for (cc, s) in rows if cc == c) for c in conds}
+    out = ["| Condition | seeds | success | grounding errors | motor errors | success when the arm grasped |", "|---|---|---|---|---|---|"]
+    for c in conds:
+        t = defaultdict(int)
+        for s in seeds_of[c]:
+            for k, v in cell_stats(rows[(c, s)]).items():
+                t[k] += v
+        n = t["n"]
+        graspers = t["succ"] + t["ground"]
+        out.append(f"| `{c}` | {len(seeds_of[c])} | {100*t['succ']/n:.1f}% ({t['succ']}/{n}) | {100*t['ground']/n:.1f}% | {100*t['motor']/n:.1f}% | "
+                   f"{100*t['succ']/graspers:.0f}% ({t['succ']}/{graspers}) |")
+    return "\n".join(out)
+
+
+def sync_readme(path, table, check):
+    """Replace (or, with check=True, verify) the generated block between the markers. Returns True if in sync."""
+    text = open(path).read()
+    s, e = text.index(README_START) + len(README_START), text.index(README_END)
+    new = text[:s] + "\n" + table + "\n" + text[e:]
+    if check:
+        return new == text
+    open(path, "w").write(new)
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--heldout", default="red-right")
     ap.add_argument("--budget", type=int, default=0)
-    ap.add_argument("--data", default="v1", choices=["v1", "v2"])
+    ap.add_argument("--data", default="v1", choices=["v1", "lite", "v2"])
     ap.add_argument("--folder", default="results/rollouts", help="e.g. results/aux_rollouts for wording-test evaluations")
     ap.add_argument("--out", default="results/ANALYSIS.md")
+    ap.add_argument("--readme", default=None, help="README to sync the generated results table into")
+    ap.add_argument("--check-readme", action="store_true", help="exit 1 if the README table does not match the rollout logs")
     a = ap.parse_args()
     rows = load(a.heldout, a.budget, a.data, a.folder)
     seen_variants = {k[0] for k in rows}
     conds = [c for c in CONDS if c in seen_variants] + sorted(seen_variants - set(CONDS))
     seeds_of = {c: sorted(s for (cc, s) in rows if cc == c) for c in conds}
+    if a.readme or a.check_readme:
+        path = a.readme or "README.md"
+        ok = sync_readme(path, results_table(rows, conds), a.check_readme)
+        if a.check_readme:
+            print("README results table matches the rollout logs" if ok else "README results table is out of sync with results/rollouts; run: python scripts/analyze.py --readme README.md")
+            raise SystemExit(0 if ok else 1)
+        print("README results table updated")
+        return
     rng = np.random.default_rng(0)
     L = []
     P = L.append

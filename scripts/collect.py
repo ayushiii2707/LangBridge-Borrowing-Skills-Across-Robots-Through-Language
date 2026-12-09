@@ -70,7 +70,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--small", action="store_true")
     ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--version", default="v1", choices=sorted(SPLIT_SETS), help="v2: 120 Sawyer layouts and 100 test layouts (a superset of v1)")
+    ap.add_argument("--version", default="v1", choices=sorted(SPLIT_SETS), help="v2: 120 Sawyer / 100 test layouts; lite: 50 Panda layouts for small machines")
+    ap.add_argument("--skip_test_demos", action="store_true", help="do not record scripted demos on test layouts (evaluation replays live in the simulator and needs only the layout hashes)")
     a = ap.parse_args()
     V = a.version
     n_p, n_s = (8, 6) if a.small else (None, None)
@@ -78,7 +79,8 @@ def main():
     jobs += [("Sawyer", L, c, t) for L in layouts("sawyer_train", n_s, V) for c, t in COMBOS]
     n_d, n_t = (4, 4) if a.small else (None, None)
     jobs += [("Sawyer", L, c, t) for L in layouts("dev", n_d, V) for c, t in COMBOS]
-    jobs += [(r, L, c, t) for r in ("Panda", "Sawyer") for L in layouts("test", n_t, V) for c, t in COMBOS]
+    if not a.skip_test_demos:
+        jobs += [(r, L, c, t) for r in ("Panda", "Sawyer") for L in layouts("test", n_t, V) for c, t in COMBOS]
     for r in ("Panda", "Sawyer"):
         os.makedirs(f"{OUT}/{r}", exist_ok=True)
     t0 = time.time()

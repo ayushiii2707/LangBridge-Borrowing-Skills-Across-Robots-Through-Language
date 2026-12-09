@@ -15,14 +15,16 @@ Pooling data across embodiments (Open X-Embodiment, pi0, GR00T, CrossFormer, HPT
 
 **v1 is an exploratory pilot** (3 seeds, 50 test layouts). **v2** (8 seeds, 100 test layouts, new controls) is pre-registered and **not yet run**; `scripts/sweep_v2.sh` runs it. Nothing below is confirmatory.
 
-Held-out *red → right*, 0 target demos, v1 pilot, pooled over 3 seeds (150 rollouts per row). Regenerate with `python scripts/analyze.py`; per-seed counts and intervals are in [results/ANALYSIS.md](results/ANALYSIS.md).
+Held-out *red → right*, 0 target demos, v1 pilot, pooled over 3 seeds (150 rollouts per row). This table is generated from `results/rollouts/` (`python scripts/analyze.py --readme README.md`) and CI fails if it drifts; per-seed counts and intervals are in [results/ANALYSIS.md](results/ANALYSIS.md).
 
-| Condition | success | grounding errors | motor errors | success when the arm grasped |
-|---|---|---|---|---|
-| `sawyer_only` | 21.3% | 9.3% | 69.3% | 70% |
-| `joint_correct` | **32.7%** | **1.3%** | 66.0% | 96% |
-| `joint_shuffled` | 6.7% | 36.0% | 57.3% | 16% |
-| `joint_blank` | 16.0% | 14.0% | 70.0% | 53% |
+<!-- RESULTS:START -->
+| Condition | seeds | success | grounding errors | motor errors | success when the arm grasped |
+|---|---|---|---|---|---|
+| `sawyer_only` | 3 | 21.3% (32/150) | 9.3% | 69.3% | 70% (32/46) |
+| `joint_correct` | 3 | 32.7% (49/150) | 1.3% | 66.0% | 96% (49/51) |
+| `joint_shuffled` | 3 | 6.7% (10/150) | 36.0% | 57.3% | 16% (10/64) |
+| `joint_blank` | 3 | 16.0% (24/150) | 14.0% | 70.0% | 53% (24/45) |
+<!-- RESULTS:END -->
 
 *Grounding error* = acted on the wrong cube or delivered to the wrong tray. *Motor error* = never grasped, dropped, or timed out.
 
