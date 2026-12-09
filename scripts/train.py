@@ -73,7 +73,7 @@ def main():
     dev_eps = select_episodes(man, "D", "Sawyer", seen)
     dev_pool = Pool(dev_eps, [combo_idx(e) for e in dev_eps], emb=1)
     test_ho = select_episodes(man, "T", "Sawyer", [heldout])
-    have = all(os.path.exists(e["path"].replace("data/episodes", FEAT_DIR).replace(".npz", ".npy")) for e in test_ho)
+    have = bool(test_ho) and all(os.path.exists(e["path"].replace("data/episodes", FEAT_DIR).replace(".npz", ".npy")) for e in test_ho)
     test_ho_pool = Pool(test_ho, [combo_idx(e) for e in test_ho], emb=1) if have else None
     model = XEmbPolicy(d=a.d, layers=a.layers, heads=a.d // 64, n_vis=pools["sawyer"].feats.shape[1], dropout=0.1, text_mode=a.text_mode).to(DEV)
     fit_norm(model, pools)

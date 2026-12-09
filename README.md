@@ -13,7 +13,7 @@ Pooling data across embodiments (Open X-Embodiment, pi0, GR00T, CrossFormer, HPT
 
 ## Where the evidence stands
 
-**v1 is an exploratory pilot** (3 seeds, 50 test layouts). **v2** (8 seeds, 100 test layouts, new controls) is pre-registered and **not yet run**; `scripts/sweep_v2.sh` runs it. Nothing below is confirmatory.
+**v1 is an exploratory pilot** (3 seeds, 50 test layouts). **v2** (8 seeds, 100 test layouts, new controls) is pre-registered and **not yet run**; `scripts/sweep.sh` runs it. Nothing below is confirmatory.
 
 Held-out *red → right*, 0 target demos, v1 pilot, pooled over 3 seeds (150 rollouts per row). This table is generated from `results/rollouts/` (`python scripts/analyze.py --readme README.md`) and CI fails if it drifts; per-seed counts and intervals are in [results/ANALYSIS.md](results/ANALYSIS.md).
 
@@ -58,20 +58,27 @@ A frozen SmolVLM2-500M encodes the image and, separately, the instruction (late 
 
 ## Reproduce
 
-Needs Python 3.12, an Apple-silicon or CUDA machine with at least 8 GB, and roughly 15-20 GB of free disk for episodes and cached features (an estimate; the original features alone are several GB). MuJoCo must be 3.1.6 and robosuite 1.4.0; the full lock is `requirements.lock.txt`.
+Two tiers share all code (`scripts/sweep.sh`):
+
+| Tier | Where | Data | Model | Cost |
+|---|---|---|---|---|
+| `lite` (default) | an 8 GB Apple-silicon laptop | 50 Panda, 40 Sawyer layouts, 50 test layouts | d=256, 4 layers, 3000 steps | about 16 min per run (measured), plus evaluation |
+| `full` (`TIER=full`) | a CUDA GPU box | v2: 100 Panda, 120 Sawyer, 100 test layouts | d=384, 6 layers, 8000 steps, 8 seeds | the pre-registered protocol |
+
+Both need MuJoCo 3.1.6 and robosuite 1.4.0. On Linux set `MUJOCO_GL=egl` for offscreen rendering. The full lock is `requirements.lock.txt`; the minimal set below was verified to import and run on macOS arm64.
 
 ```bash
 uv venv -p 3.12 .venv && source .venv/bin/activate
-uv pip install "lerobot[smolvla,dataset]==0.7.0" scipy pytest
+uv pip install torch==2.15.0 transformers==5.22.2 numpy==2.2.6 scipy pillow opencv-python-headless pytest safetensors num2words accelerate
 uv pip install --no-deps robosuite==1.4.0 bddl==1.0.1
-uv pip install mujoco==3.1.6 opencv-python numba gymnasium "imageio[ffmpeg]" easydict einops matplotlib
-make check                     # unit tests, byte-compile, published-number validation (no simulator needed)
-scripts/sweep_v2.sh data       # collect v2 episodes, cache features and text
-scripts/sweep_v2.sh primary    # 6 conditions x 8 seeds (about 75 min each on an M2)
-scripts/sweep_v2.sh controls dose layouts language cells
+uv pip install mujoco==3.1.6 gymnasium easydict einops matplotlib numba termcolor imageio imageio-ffmpeg
+make check                 # tests, byte-compile, number-vs-log validation, README drift check
+scripts/sweep.sh data      # scripted demos, frozen-backbone features (about 10 frames/s on an M2)
+scripts/sweep.sh core      # joint_correct, joint_shuffled, joint_swap_dest, sawyer_only, seed by seed
+scripts/sweep.sh extras language dose
 ```
 
-`scripts/analyze.py` regenerates the analysis from `results/rollouts/`. `scripts/report.py` and `scripts/make_figures.py` rebuild the v1 report and figures.
+Stop at any time: the sweep is resumable and ordered so each finished seed is complete. `scripts/analyze.py` reports exactly the seeds that finished.
 
 ## Repository map
 
@@ -80,7 +87,7 @@ scripts/sweep_v2.sh controls dose layouts language cells
 | `xemb/env.py`, `expert.py`, `tasks.py`, `splits.py` | simulator task, scripted expert, task definitions, frozen layout splits (v1, v2) |
 | `xemb/interventions.py` | the label interventions applied to Panda demonstrations |
 | `xemb/policy.py`, `backbone.py`, `data.py`, `textbank.py`, `language.py` | model, frozen backbone, data pools, instruction wordings |
-| `scripts/train.py`, `evaluate.py`, `analyze.py`, `sweep_v2.sh` | training, closed-loop evaluation, seed-aware analysis, v2 runbook |
+| `scripts/train.py`, `evaluate.py`, `analyze.py`, `sweep.sh` | training, closed-loop evaluation, seed-aware analysis, tiered runbook |
 | `tests/` | label interventions, policy, wordings, analysis maths |
 | `results/` | rollout logs, generated reports, LIBERO baseline, side experiments |
 | `dashboard/`, `scripts/serve*.py` | the results page and an arcade that runs policies live or replays logs |

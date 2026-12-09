@@ -164,7 +164,7 @@ def main():
         graspers = t["succ"] + t["ground"]  # rollouts that did not end as a pure motor failure
         cond_acc = t["succ"] / graspers if graspers else float("nan")
         P(f"| {c} | {len(seeds_of[c])} | {100*t['succ']/n:.1f}% | {100*t['ground']/n:.1f}% | {100*t['motor']/n:.1f}% | "
-          f"{100*cond_acc:.0f}% ({t['succ']}/{graspers}) | {100*t['seen_ground']/t['seen_n']:.1f}% |")
+          f"{100*cond_acc:.0f}% ({t['succ']}/{graspers}) | {(str(round(100*t['seen_ground']/t['seen_n'], 1)) + '%') if t['seen_n'] else 'n/a'} |")
     P("")
     P("*Reading the decomposition.* If the held-out gain were pure motor competence, grounding-error rates would be "
       "equal across conditions. A condition whose gain comes with a lower grounding-error rate learned something about "

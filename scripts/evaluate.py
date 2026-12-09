@@ -41,6 +41,7 @@ def main():
     ap.add_argument("--robot", default="Sawyer")
     ap.add_argument("--only", default="", help="comma list of layout ids to evaluate (default: the first n_layouts)")
     ap.add_argument("--phrasing", default="canonical", choices=["canonical", "train", "test"], help="instruction wordings at evaluation; test = wordings never seen in training")
+    ap.add_argument("--heldout_only", action="store_true", help="roll out only the held-out instruction (about 4x faster; no seen-task rows)")
     ap.add_argument("--tag_suffix", default="")
     ap.add_argument("--save_video", default=None, help="comma list of layout ids to save frames for")
     a = ap.parse_args()
@@ -62,7 +63,8 @@ def main():
         from scripts.train_lora import add_lora
         add_lora(bb, _ck["lora_cfg"]["r"], _ck["lora_cfg"]["alpha"]); bb.vlm.vision_model.load_state_dict(_ck["lora_state"], strict=False)
     emb_id = int(a.robot == "Sawyer")
-    envs = [TwoCubeTrays(a.robot, img_size=384) for _ in range(a.group * 4)]
+    combos = [heldout] if a.heldout_only else COMBOS
+    envs = [TwoCubeTrays(a.robot, img_size=384) for _ in range(a.group * len(combos))]
     tag = f"{a.split}_{a.robot}_{re.sub(r'^runs_(\w+)/', r'\1/', a.run).replace('runs/', '').replace('/', '_')}"
     tag += a.tag_suffix
     outdir = "results/aux_rollouts" if a.tag_suffix else "results/rollouts"   # auxiliary runs (demo clips) never mix into the main results
@@ -72,7 +74,7 @@ def main():
     rows, t0 = [], time.time()
     for g in range(0, len(lays), a.group):
         grp = lays[g:g + a.group]
-        slots = [(L, c, t) for L in grp for (c, t) in COMBOS]
+        slots = [(L, c, t) for L in grp for (c, t) in combos]
         obs, evs, queues, frames, lat, hashes = [], [], [], [], [], []
         for env, (L, c, t) in zip(envs, slots):
             lay = Layout(L["layout_id"], L["seed"], tuple(L["red_xy"]), tuple(L["blue_xy"]))
