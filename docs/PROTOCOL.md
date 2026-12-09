@@ -56,6 +56,14 @@ in a controlled setting; it makes no claim about real robots or large VLAs.
   and a two-level (seed, layout) bootstrap. Wilson intervals for single proportions. Multiple secondary contrasts are Holm-adjusted.
 * Stopping: no seeds are added or removed after seeing held-out results. Interrupted or failed seeds stay in the table.
 
+## Secondary analyses (exploratory unless stated)
+
+* **Replication on other held-out cells.** `sawyer_only`, `joint_correct`, `joint_shuffled` for *red -> left*, *blue -> left*, *blue -> right* at 3 seeds each.
+  A result confined to *red -> right* is treated as a single-cell finding.
+* **Held-out wording (H5).** `joint_correct` with `--paraphrase` and with `--text_mode id`, evaluated on unseen wordings (`--phrasing test`).
+* **Layout diversity (H6) and dose-response (H4).** `sawyer_only` at 40/80/120 Sawyer layouts; `joint_correct` at 25/50/100 Panda layouts.
+* **Data-efficiency curve.** Target budgets 5 and 20 *red -> right* demos.
+
 ## Decision rule
 
 *Consistent with label-mediated transfer* requires all of:

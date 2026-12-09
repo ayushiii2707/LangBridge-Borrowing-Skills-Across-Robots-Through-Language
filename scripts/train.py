@@ -52,6 +52,7 @@ def main():
     ap.add_argument("--data", default="v1", choices=["v1", "v2"], help="data version; v2 has 120 Sawyer and 100 test layouts (see xemb/splits.py)")
     ap.add_argument("--text_mode", default="lm", choices=["lm", "id"], help="lm: frozen language-model features; id: learned embedding table (baseline)")
     ap.add_argument("--paraphrase", action="store_true", help="train on several wordings per instruction (needs scripts/cache_text.py)")
+    ap.add_argument("--n_sawyer_layouts", type=int, default=None, help="layout-diversity study: use only the first n Sawyer layouts")
     ap.add_argument("--n_panda_layouts", type=int, default=None, help="dose-response: use only the first n Panda layouts (4 demos each)")
     ap.add_argument("--heldout", default="red,right")
     ap.add_argument("--steps", type=int, default=4000)
@@ -66,7 +67,7 @@ def main():
     torch.manual_seed(a.seed); np.random.seed(a.seed)
     text = torch.load(f"{FEAT_DIR}/text.pt")
     tt, tm = text["tokens"], text["mask"]
-    pools, info = build_pools(a.condition, heldout, a.budget, manifest=manifest_paths(a.data)[0], n_panda_layouts=a.n_panda_layouts)
+    pools, info = build_pools(a.condition, heldout, a.budget, manifest=manifest_paths(a.data)[0], n_panda_layouts=a.n_panda_layouts, n_sawyer_layouts=a.n_sawyer_layouts)
     man = json.load(open(manifest_paths(a.data)[0]))
     seen = [c for c in COMBOS if c != heldout]
     dev_eps = select_episodes(man, "D", "Sawyer", seen)
@@ -85,6 +86,7 @@ def main():
     use_p = "panda" in pools
     bs_s = a.bs_s + (a.bs_p if a.condition == "sawyer_only_matched" else 0)
     cond_dir = a.condition + (f"_p{a.n_panda_layouts}" if a.n_panda_layouts is not None else "")
+    cond_dir += f"_s{a.n_sawyer_layouts}lay" if a.n_sawyer_layouts is not None else ""
     cond_dir += "_idtext" if a.text_mode == "id" else ""
     cond_dir += "_para" if a.paraphrase else ""
     root = "runs" if a.data == "v1" else f"runs_{a.data}"

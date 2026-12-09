@@ -70,13 +70,17 @@ class Pool:
                     target=self.chunk[idx].to(device), mask=self.mask[idx].to(device))
 
 
-def build_pools(condition, heldout, budget, manifest="data/manifests/train_episodes.json", n_panda_layouts=None):
-    """n_panda_layouts: use only the first n Panda layouts (4 episodes each) for the dose-response study."""
+def build_pools(condition, heldout, budget, manifest="data/manifests/train_episodes.json", n_panda_layouts=None, n_sawyer_layouts=None):
+    """n_panda_layouts: use only the first n Panda layouts (4 episodes each) for the dose-response study.
+    n_sawyer_layouts: use only the first n Sawyer training layouts (layout-diversity study, H6)."""
     man = json.load(open(manifest))
     heldout = tuple(heldout)
     seen = [c for c in COMBOS if c != heldout]
     saw = select_episodes(man, "S", "Sawyer", seen)
     ho = select_episodes(man, "S", "Sawyer", [heldout])
+    if n_sawyer_layouts is not None:
+        keep_s = set(sorted({e["layout_id"] for e in saw + ho})[:n_sawyer_layouts])
+        saw, ho = [e for e in saw if e["layout_id"] in keep_s], [e for e in ho if e["layout_id"] in keep_s]
     ho = sorted(ho, key=lambda e: e["layout_id"])[:budget]  # nested: first k Sawyer layouts
     saw_eps = saw + ho
     blank_all = condition == "vision_only"
