@@ -47,6 +47,7 @@ def main():
     ap.add_argument("--condition", default="joint_correct", choices=CONDITIONS)
     ap.add_argument("--seed", type=int, default=17)
     ap.add_argument("--budget", type=int, default=0)
+    ap.add_argument("--n_panda_layouts", type=int, default=None, help="dose-response: use only the first n Panda layouts (4 demos each)")
     ap.add_argument("--heldout", default="red,right")
     ap.add_argument("--steps", type=int, default=4000)
     ap.add_argument("--bs_s", type=int, default=64)
@@ -60,7 +61,7 @@ def main():
     torch.manual_seed(a.seed); np.random.seed(a.seed)
     text = torch.load(f"{FEAT_DIR}/text.pt")
     tt, tm = text["tokens"], text["mask"]
-    pools, info = build_pools(a.condition, heldout, a.budget)
+    pools, info = build_pools(a.condition, heldout, a.budget, n_panda_layouts=a.n_panda_layouts)
     man = json.load(open("data/manifests/train_episodes.json"))
     seen = [c for c in COMBOS if c != heldout]
     dev_eps = select_episodes(man, "D", "Sawyer", seen)
@@ -76,7 +77,8 @@ def main():
     rng_p = np.random.default_rng(a.seed * 1000 + 2)
     use_p = "panda" in pools
     bs_s = a.bs_s + (a.bs_p if a.condition == "sawyer_only_matched" else 0)
-    out = a.out or f"runs/{a.heldout.replace(',', '-')}/b{a.budget}/{a.condition}/s{a.seed}"
+    cond_dir = a.condition + (f"_p{a.n_panda_layouts}" if a.n_panda_layouts is not None else "")
+    out = a.out or f"runs/{a.heldout.replace(',', '-')}/b{a.budget}/{cond_dir}/s{a.seed}"
     os.makedirs(out, exist_ok=True)
     n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
     log = dict(args=vars(a), info=info, trainable_params=n_train, device=DEV, curve=[])

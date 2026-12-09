@@ -6,10 +6,15 @@ import torch
 from .env import COMBOS
 from .policy import CHUNK
 from .backbone import FEAT_DIR
+from . import interventions
 
 BLANK = 4  # index of blank instruction in data/features/text.pt
-CONDITIONS = ["sawyer_only", "sawyer_only_matched", "joint_correct", "joint_shuffled", "joint_blank", "vision_only"]
-SHUFFLE_SEED = 12345
+# A condition is "<data>_<label intervention>": joint_* conditions add the Panda demonstrations and apply the
+# named intervention (xemb/interventions.py) to their labels; sawyer_only* never see the Panda.
+CONDITIONS = ["sawyer_only", "sawyer_only_matched", "joint_correct", "joint_shuffled", "joint_swap_dest",
+              "joint_swap_color", "joint_blank", "vision_only"]
+INTERVENTION = {"joint_correct": "correct", "joint_shuffled": "shuffled", "joint_swap_dest": "swap_dest",
+                "joint_swap_color": "swap_color", "joint_blank": "blank", "vision_only": "blank"}
 
 
 def combo_idx(e):
@@ -21,16 +26,6 @@ def select_episodes(man, split_prefix, robot, combos=None):
     if combos is not None:
         out = [e for e in out if (e["color"], e["tray"]) in combos]
     return sorted(out, key=lambda e: e["path"])
-
-
-def balanced_shuffle(eps, seed=SHUFFLE_SEED):
-    """Permute instruction labels across Panda episodes. A permutation preserves the label
-    multiset, so the overall label distribution is unchanged. Returns new labels and the
-    number of labels that stayed correct."""
-    labels = np.array([combo_idx(e) for e in eps])
-    perm = np.random.default_rng(seed).permutation(len(labels))
-    new = labels[perm]
-    return new, int((new == labels).sum())
 
 
 class Pool:
@@ -75,7 +70,8 @@ class Pool:
                     target=self.chunk[idx].to(device), mask=self.mask[idx].to(device))
 
 
-def build_pools(condition, heldout, budget, manifest="data/manifests/train_episodes.json"):
+def build_pools(condition, heldout, budget, manifest="data/manifests/train_episodes.json", n_panda_layouts=None):
+    """n_panda_layouts: use only the first n Panda layouts (4 episodes each) for the dose-response study."""
     man = json.load(open(manifest))
     heldout = tuple(heldout)
     seen = [c for c in COMBOS if c != heldout]
@@ -88,17 +84,14 @@ def build_pools(condition, heldout, budget, manifest="data/manifests/train_episo
     info = dict(condition=condition, heldout=list(heldout), budget=budget, n_sawyer_eps=len(saw_eps),
                 sawyer_layouts=sorted({e["layout_id"] for e in saw_eps}))
     pools = dict(sawyer=Pool(saw_eps, saw_lab, emb=1))
-    if condition.startswith("joint") or condition == "vision_only":
+    if condition in INTERVENTION:
         pan = select_episodes(man, "P", "Panda")
-        if condition == "joint_correct":
-            lab = [combo_idx(e) for e in pan]
-        elif condition == "joint_shuffled":
-            lab, kept = balanced_shuffle(pan)
-            info["shuffle_labels_unchanged"] = f"{kept}/{len(pan)}"
-            info["shuffle_label_counts"] = np.bincount(lab, minlength=4).tolist()
-            lab = lab.tolist()
-        else:  # joint_blank / vision_only
-            lab = [BLANK] * len(pan)
-        pools["panda"] = Pool(pan, lab, emb=0)
+        if n_panda_layouts is not None:
+            keep = sorted({e["layout_id"] for e in pan})[:n_panda_layouts]
+            pan = [e for e in pan if e["layout_id"] in keep]
+        lab, extra = interventions.apply(INTERVENTION[condition], [combo_idx(e) for e in pan])
+        info.update({f"panda_label_{k}": v for k, v in extra.items()})
+        info["panda_intervention"] = INTERVENTION[condition]
+        pools["panda"] = Pool(pan, lab.tolist(), emb=0)
         info["n_panda_eps"] = len(pan)
     return pools, info
