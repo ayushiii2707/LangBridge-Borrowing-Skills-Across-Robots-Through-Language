@@ -26,6 +26,8 @@ jobs:
       - name: Published numbers match the raw rollout logs
         run: python scripts/validate_artifacts.py
       - name: README results table matches the rollout logs
-        run: python scripts/analyze.py --check-readme
+        run: |
+          python scripts/analyze.py --check-readme
+          python scripts/analyze.py --data lite --check-readme
       - name: Analysis regenerates without error
         run: python scripts/analyze.py --out /tmp/ANALYSIS.md

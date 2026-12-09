@@ -83,7 +83,9 @@ def hier_bootstrap(a_rows, b_rows, seeds, rng, key="success"):
     return pt, np.percentile(ds, 2.5), np.percentile(ds, 97.5), len(seeds), len(lays)
 
 
-README_START, README_END = "<!-- RESULTS:START -->", "<!-- RESULTS:END -->"
+def markers(data):
+    tag = "RESULTS" if data == "v1" else f"RESULTS:{data}"
+    return f"<!-- {tag}:START -->", f"<!-- {tag}:END -->"
 
 
 def results_table(rows, conds):
@@ -102,10 +104,11 @@ def results_table(rows, conds):
     return "\n".join(out)
 
 
-def sync_readme(path, table, check):
+def sync_readme(path, table, check, data="v1"):
     """Replace (or, with check=True, verify) the generated block between the markers. Returns True if in sync."""
     text = open(path).read()
-    s, e = text.index(README_START) + len(README_START), text.index(README_END)
+    start, end = markers(data)
+    s, e = text.index(start) + len(start), text.index(end)
     new = text[:s] + "\n" + table + "\n" + text[e:]
     if check:
         return new == text
@@ -129,7 +132,7 @@ def main():
     seeds_of = {c: sorted(s for (cc, s) in rows if cc == c) for c in conds}
     if a.readme or a.check_readme:
         path = a.readme or "README.md"
-        ok = sync_readme(path, results_table(rows, conds), a.check_readme)
+        ok = sync_readme(path, results_table(rows, conds), a.check_readme, a.data)
         if a.check_readme:
             print("README results table matches the rollout logs" if ok else "README results table is out of sync with results/rollouts; run: python scripts/analyze.py --readme README.md")
             raise SystemExit(0 if ok else 1)

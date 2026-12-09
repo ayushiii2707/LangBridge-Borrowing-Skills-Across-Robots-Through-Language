@@ -10,3 +10,5 @@ Entries record changes to protocol or conclusions after the first v2 run. Nothin
   a +32 pp contrast) whose rollout log was never committed, while `results/REPORT.md` said "not run". It was removed from every
   published surface. New rules, enforced by `scripts/validate_artifacts.py` and CI: every dashboard cell must have its rollout log;
   every rollout log must match `results/rollouts/MANIFEST.sha256`; the README results table is generated from the logs and CI fails on drift.
+- 2026-12-10: Lite replication run (3 seeds x 4 conditions, new data and a smaller model). The one-seed pattern from seed 17 (42% vs 0%)
+  did not hold: seeds 29 and 43 gave `joint_correct` 6% each. Pooled 18.0% vs 8.7% (`sawyer_only`); no contrast is significant. Reported as such.

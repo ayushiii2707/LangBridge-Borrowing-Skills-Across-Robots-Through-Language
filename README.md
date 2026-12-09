@@ -28,6 +28,22 @@ Held-out *red → right*, 0 target demos, v1 pilot, pooled over 3 seeds (150 rol
 
 *Grounding error* = acted on the wrong cube or delivered to the wrong tray. *Motor error* = never grasped, dropped, or timed out.
 
+### Lite replication (new data, smaller model, 3 seeds)
+
+Run on a laptop with `TIER=lite scripts/sweep.sh core`: 50 Panda layouts, d=256 / 4 layers, 3000 steps, held-out instruction only, 50 test layouts per seed.
+
+<!-- RESULTS:lite:START -->
+| Condition | seeds | success | grounding errors | motor errors | success when the arm grasped |
+|---|---|---|---|---|---|
+| `sawyer_only` | 3 | 8.7% (13/150) | 28.0% | 63.3% | 24% (13/55) |
+| `joint_correct` | 3 | 18.0% (27/150) | 24.0% | 58.0% | 43% (27/63) |
+| `joint_shuffled` | 3 | 4.0% (6/150) | 35.3% | 60.7% | 10% (6/59) |
+| `joint_swap_dest` | 3 | 6.0% (9/150) | 20.7% | 73.3% | 22% (9/40) |
+<!-- RESULTS:lite:END -->
+
+**The seed-17 pattern did not replicate.** With seed 17 alone, `joint_correct` scored 21/50 and the wrong-label arms scored 0/50. Seeds 29 and 43 gave `joint_correct` 3/50 each, so the three-seed mean is 18% against 8.7% for `sawyer_only`, and no contrast is distinguishable from zero (`results/ANALYSIS_lite.md`: paired t p = 0.42 to 0.52, bootstrap intervals cross zero). What the data supports: wrong labels (`joint_shuffled`) are never better than correct ones in mean (4.0% vs 18.0%), and about 60-70% of every condition's failures are motor failures. What it does not support: a language-transfer claim. Seed-to-seed spread (3% to 42% for the same condition) is larger than any condition effect, so the open step is more seeds and a stronger reach, not a bigger claim.
+
+
 What this says, and what it does not:
 
 - Across `sawyer_only`, `joint_correct` and `joint_blank` the motor-error rate is similar (66-70%) while the grounding-error rate differs (9% → 1% → 14%). So the v1 gain of correct labels is carried by *fewer wrong-object and wrong-tray errors*, not by a better reach. The arm's reach is the ceiling on every condition: about two thirds of rollouts never grasp the cube, which is why absolute success stays low.
@@ -62,7 +78,7 @@ Two tiers share all code (`scripts/sweep.sh`):
 
 | Tier | Where | Data | Model | Cost |
 |---|---|---|---|---|
-| `lite` (default) | an 8 GB Apple-silicon laptop | 50 Panda, 40 Sawyer layouts, 50 test layouts | d=256, 4 layers, 3000 steps | about 16 min per run (measured), plus evaluation |
+| `lite` (default) | an 8 GB Apple-silicon laptop | 50 Panda, 40 Sawyer layouts, 50 test layouts | d=256, 4 layers, 3000 steps | about 16 min per run (measured: 12 training + 4 held-out evaluation) |
 | `full` (`TIER=full`) | a CUDA GPU box | v2: 100 Panda, 120 Sawyer, 100 test layouts | d=384, 6 layers, 8000 steps, 8 seeds | the pre-registered protocol |
 
 Both need MuJoCo 3.1.6 and robosuite 1.4.0. On Linux set `MUJOCO_GL=egl` for offscreen rendering. The full lock is `requirements.lock.txt`; the minimal set below was verified to import and run on macOS arm64.
