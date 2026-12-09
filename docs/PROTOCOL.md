@@ -1,69 +1,71 @@
-# LangBridge decision protocol
+# Protocol (v2, pre-registered before any v2 run)
 
-This document defines what the current experiment can claim and what must be
-completed before a stronger claim is made. It is deliberately separate from
-the dashboard so a missing artifact or attractive visualization cannot change
-the decision rule after results are known.
+Everything in this file was fixed **before** the v2 sweep was trained or evaluated. v1 (3 seeds, 50 test layouts)
+is kept as an exploratory pilot; its numbers motivated the hypotheses below and are not confirmatory.
+Changes after the first v2 run are recorded in `docs/CHANGELOG.md`, never edited in place.
 
-## Question
+## Research question
 
-Can correctly labelled Panda demonstrations cause a Sawyer to execute the
-held-out `red -> right` object--destination composition when the Sawyer has
-zero target demonstrations of that composition?
+> When robot data from different embodiments is pooled, does a language-conditioned policy transfer a skill to the
+> target robot **through the language**, or are the instruction labels along for the ride?
 
-## Primary estimand
+Why it matters. Pooling data across robots (Open X-Embodiment, pi0, GR00T, CrossFormer, HPT) is the main route to
+scaling robot learning, and the instruction labels on those pools come from many annotators of very different quality.
+Success rates alone cannot say whether the labels carry the transfer, because they confound three things: how well the arm
+reaches (motor skill), which object and tray it picks (grounding), and how much extra data it saw. Practitioners therefore cannot
+tell how much a label audit on the *source* robot is worth. This study isolates the label effect with a controlled intervention.
 
-For each independently trained seed, measure closed-loop Sawyer success on the
-50 frozen held-out layouts. The primary estimand is the mean percentage-point
-difference between `joint_correct` and each comparator:
+Scope of the claim. Two simulated arms, one held-out object-by-destination cell, scripted-expert data. It tests a mechanism
+in a controlled setting; it makes no claim about real robots or large VLAs.
 
-- `sawyer_only` -- no Panda trajectories;
-- `joint_shuffled` -- identical Panda trajectories with balanced incorrect
-  language labels;
-- `joint_blank` -- identical Panda trajectories with language removed;
-- `vision_only` -- no language for either embodiment; and
-- `sawyer_only_matched` -- target-only data with the joint-model update budget.
+## Design
 
-The final two controls are planned and must remain visibly marked **not run**
-until their checkpoints, rollout logs, and manifests exist.
+* Source robot: Franka Panda, all four instructions. Target robot: Sawyer, three instructions; the fourth (*red -> right*) is held out.
+* Conditions share the **same trajectories, batch order and update schedule**; only the Panda labels differ (`xemb/interventions.py`).
 
-## Confirmatory decision gate
+| Condition | Panda label shown | What it tests |
+|---|---|---|
+| `sawyer_only` | no Panda data | baseline |
+| `sawyer_only_matched` | no Panda data, same number of updates and samples | extra compute, not data |
+| `joint_correct` | true instruction | reference |
+| `joint_shuffled` | random balanced permutation | label noise destroys structure |
+| `joint_swap_dest` | left <-> right, consistently | is a *systematic* lie followed? |
+| `joint_swap_color` | red <-> blue, consistently | same, object axis |
+| `joint_blank` | blank token | is the language channel needed? |
+| `vision_only` | blank for Panda **and** Sawyer | does language matter on the target at all? |
 
-Call the evidence *consistent with language-mediated cross-embodiment
-transfer* only when all of the following hold:
+## Hypotheses and the outcomes that would refute them
 
-1. The three existing source-label comparators and the two planned controls
-   have completed the declared seed count and frozen-layout evaluation.
-2. `joint_correct` improves over both shuffled and blank labels in the
-   seed-level analysis, not only in a layout bootstrap pooled across seeds.
-3. The improvement is not explained by matched compute or removal of target
-   language.
-4. Every evaluated checkpoint passes a fresh-process reload check, and each
-   rollout file matches its frozen manifest hash.
-5. The report includes every completed seed, including failures and interrupted
-   runs; no seed is removed after observing held-out performance.
+| | Prediction | Refuted if |
+|---|---|---|
+| **H1 label causality** | Held-out grounding-error rate is lower under `joint_correct` than under `joint_shuffled`, `joint_swap_dest`, `joint_swap_color` and `joint_blank`. | The 95% interval of the seed-level paired difference to `joint_shuffled` includes 0. |
+| **H2 labels are followed** | Under `joint_swap_dest`, told *red -> right*, the Sawyer delivers to the **left** tray more often than under `joint_correct` (wrong-tray rate up). | Wrong-tray rate under `joint_swap_dest` is not above `joint_correct`. Then wrong labels act as noise, not as a learned mapping. |
+| **H3 motor/grounding separation** | Motor-error rate (never grasped, dropped, timeout) does not differ between `sawyer_only`, `joint_correct`, `joint_blank`; success differences come from grounding. | Motor-error rates differ by more than 10 pp between those conditions: then transfer is partly motor. |
+| **H4 dose-response** | Held-out grounding-error rate falls as Panda layouts rise (25 -> 50 -> 100). | Not monotone, or the 25-layout and 100-layout intervals overlap. |
+| **H5 language model needed?** | A frozen language model beats an ID-embedding table on instruction wordings never seen in training. | The ID table is equal on canonical strings **and** the language model does not beat chance on unseen wordings: then the language model is removed from the design. |
+| **H6 layout diversity limits grasping** | `sawyer_only` seen-task success rises with Sawyer layouts (40 -> 120). | Seen-task success at 120 layouts is within 5 pp of 40. |
 
-Before those gates pass, the appropriate language is: **suggestive evidence
-from a controlled two-arm simulation**, not a general transfer claim.
+## Confirmatory settings
 
-## Secondary analyses
+* Seeds: 17, 29, 43, 61, 73, 89, 101, 113 (8). The unit of replication is the trained model.
+* Data v2: 100 test layouts, each run under all four instructions from an identical, hash-checked simulator state.
+* Primary endpoint: per-seed held-out **grounding-error rate** (acted on the wrong cube or delivered to the wrong tray) on *red -> right*.
+  Held-out **success** is reported alongside it but is not the primary endpoint because the arm's motor failures cap it.
+* Primary contrast: `joint_correct` vs `joint_shuffled`. Secondary: vs `joint_swap_dest`, `joint_swap_color`, `joint_blank`, `sawyer_only`, `sawyer_only_matched`.
+* Inference: exact paired sign-flip test over seeds (with 8 seeds, 8/8 in one direction gives p = 0.0078), paired-t as a cross-check,
+  and a two-level (seed, layout) bootstrap. Wilson intervals for single proportions. Multiple secondary contrasts are Holm-adjusted.
+* Stopping: no seeds are added or removed after seeing held-out results. Interrupted or failed seeds stay in the table.
 
-- Report success by seed, task, and failure class; never replace denominators
-  with percentages alone.
-- Treat 5/20-demo budgets, other held-out combinations, LoRA, and world-model
-  experiments as exploratory unless they are run under their own frozen
-  protocol.
-- Report the exact software environment, VLM revision, data-manifest hashes,
-  selected step, and whether the evaluation used CPU/MPS/GPU.
+## Decision rule
+
+*Consistent with label-mediated transfer* requires all of:
+1. H1 holds against `joint_shuffled` and `joint_blank` with p < 0.05 (exact sign-flip) at 8 seeds;
+2. the gain over `sawyer_only` is not reproduced by `sawyer_only_matched`;
+3. every evaluated checkpoint reloads in a fresh process and every rollout file matches its manifest hash.
+
+Anything less is reported as suggestive. H2 is the strongest mechanistic evidence and is reported whichever way it falls.
 
 ## Artifact gate
 
-An experiment is reproducible only if the following are available together:
-
-- the `best.pt` checkpoint and its training configuration;
-- the matching cached text/image features or the raw episodes needed to build
-  them;
-- the train/evaluation manifests and rollout logs; and
-- the pinned simulator and model environment.
-
-If any item is absent, the dashboard must use replay mode and label it as such.
+Reproducible only if the checkpoint, its training config and train log, the data manifests with hashes, the rollout logs and the
+pinned environment are available together. `scripts/validate_artifacts.py` and CI check the hashes and the published numbers.
