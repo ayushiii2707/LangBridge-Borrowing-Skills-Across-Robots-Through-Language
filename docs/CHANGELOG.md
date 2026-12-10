@@ -12,3 +12,5 @@ Entries record changes to protocol or conclusions after the first v2 run. Nothin
   every rollout log must match `results/rollouts/MANIFEST.sha256`; the README results table is generated from the logs and CI fails on drift.
 - 2026-12-10: Lite replication run (3 seeds x 4 conditions, new data and a smaller model). The one-seed pattern from seed 17 (42% vs 0%)
   did not hold: seeds 29 and 43 gave `joint_correct` 6% each. Pooled 18.0% vs 8.7% (`sawyer_only`); no contrast is significant. Reported as such.
+- 2026-12-10: Lite replication extended to 5 seeds (adds 61, 73). Pooled: `joint_correct` 15.2%, `sawyer_only` 13.2%, `joint_swap_dest` 6.4%,
+  `joint_shuffled` 3.2%. The gain over `sawyer_only` is gone (+2.0 pp); correct vs shuffled (+12.0 pp) is not significant at the seed level.

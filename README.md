@@ -28,20 +28,20 @@ Held-out *red → right*, 0 target demos, v1 pilot, pooled over 3 seeds (150 rol
 
 *Grounding error* = acted on the wrong cube or delivered to the wrong tray. *Motor error* = never grasped, dropped, or timed out.
 
-### Lite replication (new data, smaller model, 3 seeds)
+### Lite replication (new data, smaller model, 5 seeds)
 
 Run on a laptop with `TIER=lite scripts/sweep.sh core`: 50 Panda layouts, d=256 / 4 layers, 3000 steps, held-out instruction only, 50 test layouts per seed.
 
 <!-- RESULTS:lite:START -->
 | Condition | seeds | success | grounding errors | motor errors | success when the arm grasped |
 |---|---|---|---|---|---|
-| `sawyer_only` | 3 | 8.7% (13/150) | 28.0% | 63.3% | 24% (13/55) |
-| `joint_correct` | 3 | 18.0% (27/150) | 24.0% | 58.0% | 43% (27/63) |
-| `joint_shuffled` | 3 | 4.0% (6/150) | 35.3% | 60.7% | 10% (6/59) |
-| `joint_swap_dest` | 3 | 6.0% (9/150) | 20.7% | 73.3% | 22% (9/40) |
+| `sawyer_only` | 5 | 13.2% (33/250) | 22.4% | 64.4% | 37% (33/89) |
+| `joint_correct` | 5 | 15.2% (38/250) | 20.0% | 64.8% | 43% (38/88) |
+| `joint_shuffled` | 5 | 3.2% (8/250) | 32.4% | 64.4% | 9% (8/89) |
+| `joint_swap_dest` | 5 | 6.4% (16/250) | 26.4% | 67.2% | 20% (16/82) |
 <!-- RESULTS:lite:END -->
 
-**The seed-17 pattern did not replicate.** With seed 17 alone, `joint_correct` scored 21/50 and the wrong-label arms scored 0/50. Seeds 29 and 43 gave `joint_correct` 3/50 each, so the three-seed mean is 18% against 8.7% for `sawyer_only`, and no contrast is distinguishable from zero (`results/ANALYSIS_lite.md`: paired t p = 0.42 to 0.52, bootstrap intervals cross zero). What the data supports: wrong labels (`joint_shuffled`) are never better than correct ones in mean (4.0% vs 18.0%), and about 60-70% of every condition's failures are motor failures. What it does not support: a language-transfer claim. Seed-to-seed spread (3% to 42% for the same condition) is larger than any condition effect, so the open step is more seeds and a stronger reach, not a bigger claim.
+**Correct Panda labels did not clearly beat having no Panda data.** `joint_correct` averaged 15.2% and `sawyer_only` 13.2% (+2.0 pp, bootstrap 95% CI -15.6 to +19.6), so the v1 gain over the Sawyer-only baseline did not replicate. The promising seed 17 (21/50 against 0/50 for wrong labels) was an outlier. Correct labels were never worse than shuffled labels on any seed (+42, 0, 0, +6, +12 pp; mean +12.0, bootstrap CI +0.4 to +28.8), but the seed-level tests do not reach significance (paired t p = 0.20, exact sign-flip p = 0.25), so this is a lead to test, not a finding (`results/ANALYSIS_lite.md`). About 64-67% of rollouts in every condition end in a motor failure, and one condition ranges from 0% to 38% across seeds.
 
 
 What this says, and what it does not:

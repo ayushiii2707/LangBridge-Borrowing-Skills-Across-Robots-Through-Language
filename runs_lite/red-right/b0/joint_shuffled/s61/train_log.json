@@ -1,0 +1,134 @@
+{
+ "args": {
+  "condition": "joint_shuffled",
+  "seed": 61,
+  "budget": 0,
+  "data": "lite",
+  "text_mode": "lm",
+  "paraphrase": false,
+  "n_sawyer_layouts": null,
+  "n_panda_layouts": null,
+  "heldout": "red,right",
+  "steps": 3000,
+  "bs_s": 64,
+  "bs_p": 64,
+  "lr": 0.001,
+  "eval_every": 500,
+  "out": null,
+  "d": 256,
+  "layers": 4
+ },
+ "info": {
+  "condition": "joint_shuffled",
+  "heldout": [
+   "red",
+   "right"
+  ],
+  "budget": 0,
+  "n_sawyer_eps": 120,
+  "sawyer_layouts": [
+   "S000",
+   "S001",
+   "S002",
+   "S003",
+   "S004",
+   "S005",
+   "S006",
+   "S007",
+   "S008",
+   "S009",
+   "S010",
+   "S011",
+   "S012",
+   "S013",
+   "S014",
+   "S015",
+   "S016",
+   "S017",
+   "S018",
+   "S019",
+   "S020",
+   "S021",
+   "S022",
+   "S023",
+   "S024",
+   "S025",
+   "S026",
+   "S027",
+   "S028",
+   "S029",
+   "S030",
+   "S031",
+   "S032",
+   "S033",
+   "S034",
+   "S035",
+   "S036",
+   "S037",
+   "S038",
+   "S039"
+  ],
+  "panda_label_unchanged": "47/200",
+  "panda_label_counts": [
+   50,
+   50,
+   50,
+   50
+  ],
+  "panda_intervention": "shuffled",
+  "n_panda_eps": 200
+ },
+ "trainable_params": 3816712,
+ "device": "mps",
+ "curve": [
+  {
+   "step": 500,
+   "train_loss": 0.07234150171279907,
+   "dev_seen_huber": 0.05779364595180738,
+   "test_heldout_huber": NaN,
+   "t": 111.68175411224365
+  },
+  {
+   "step": 1000,
+   "train_loss": 0.04785202816128731,
+   "dev_seen_huber": 0.03852103780697034,
+   "test_heldout_huber": NaN,
+   "t": 217.72685885429382
+  },
+  {
+   "step": 1500,
+   "train_loss": 0.038403019309043884,
+   "dev_seen_huber": 0.03347429608178907,
+   "test_heldout_huber": NaN,
+   "t": 328.90563917160034
+  },
+  {
+   "step": 2000,
+   "train_loss": 0.04215708002448082,
+   "dev_seen_huber": 0.027941995890163874,
+   "test_heldout_huber": NaN,
+   "t": 437.327269077301
+  },
+  {
+   "step": 2500,
+   "train_loss": 0.02794055826961994,
+   "dev_seen_huber": 0.0271770691247391,
+   "test_heldout_huber": NaN,
+   "t": 556.7218499183655
+  },
+  {
+   "step": 3000,
+   "train_loss": 0.04197534918785095,
+   "dev_seen_huber": 0.025132803147901478,
+   "test_heldout_huber": NaN,
+   "t": 658.6923251152039
+  }
+ ],
+ "best_step": 3000,
+ "best_dev_seen_huber": 0.025132803147901478,
+ "optimizer_steps": 3000,
+ "samples_per_step": 128,
+ "wall_s": 659.0535237789154,
+ "mps_driver_alloc_mb_end": 2162.828125,
+ "heldout_action_huber_at_best": NaN
+}
