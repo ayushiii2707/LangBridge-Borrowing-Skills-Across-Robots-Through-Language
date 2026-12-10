@@ -11,6 +11,17 @@ Pooling data across embodiments (Open X-Embodiment, pi0, GR00T, CrossFormer, HPT
 - Embodiments, scene frame, success definition: [docs/embodiments.md](docs/embodiments.md)
 - Design changes after the first v2 run: [docs/CHANGELOG.md](docs/CHANGELOG.md)
 
+## What this shows
+
+**What one robot's instructions say changes what a second robot can do on a task it never saw demonstrated.** The Sawyer had no demonstrations of *red → right*. Training it alongside Panda data, it succeeded on 21.8% of trials (87/400) when the Panda's instructions were correct and 4.5% (18/400) when the same Panda trajectories had scrambled instructions: +17.2 pp over 8 seeds, paired t p = 0.016, exact sign-flip p = 0.031 ([`results/POOLED.md`](results/POOLED.md)).
+
+The practical reading: when pooling data from several robots, wrong instruction labels on one robot's data damage another robot, so check them.
+
+Limits, which are part of the claim:
+- This pooled analysis is **post-hoc** (two runs with different model sizes, combined after both were seen), in simulation, on one held-out task.
+- It does **not** show that adding correctly labelled Panda data beats training the Sawyer alone (+5.5 pp, p = 0.39).
+- The pre-registered swapped-destination prediction was not borne out: the Sawyer did not carry the cube to the swapped tray.
+
 ## Where the evidence stands
 
 **v1 is an exploratory pilot** (3 seeds, 50 test layouts). **v2** (8 seeds, 100 test layouts, new controls) is pre-registered and **not yet run**; `scripts/sweep.sh` runs it. Nothing below is confirmatory.

@@ -29,5 +29,6 @@ jobs:
         run: |
           python scripts/analyze.py --check-readme
           python scripts/analyze.py --data lite --check-readme
+          python scripts/pooled.py --check
       - name: Analysis regenerates without error
         run: python scripts/analyze.py --out /tmp/ANALYSIS.md

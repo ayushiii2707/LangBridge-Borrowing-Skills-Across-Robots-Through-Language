@@ -14,3 +14,4 @@ Entries record changes to protocol or conclusions after the first v2 run. Nothin
   did not hold: seeds 29 and 43 gave `joint_correct` 6% each. Pooled 18.0% vs 8.7% (`sawyer_only`); no contrast is significant. Reported as such.
 - 2026-12-10: Lite replication extended to 5 seeds (adds 61, 73). Pooled: `joint_correct` 15.2%, `sawyer_only` 13.2%, `joint_swap_dest` 6.4%,
   `joint_shuffled` 3.2%. The gain over `sawyer_only` is gone (+2.0 pp); correct vs shuffled (+12.0 pp) is not significant at the seed level.
+- 2026-12-10: Added a post-hoc pooled contrast (v1 + lite, 8 seeds): correct vs scrambled Panda labels, +17.2 pp (`scripts/pooled.py`).
