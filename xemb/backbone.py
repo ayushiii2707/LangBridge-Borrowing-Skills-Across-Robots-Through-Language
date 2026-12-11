@@ -14,22 +14,29 @@ import numpy as np
 import torch
 
 VLM_ID = "HuggingFaceTB/SmolVLM2-500M-Video-Instruct"
-VLM_REVISION = None  # filled from local snapshot hash in manifests (see scripts/cache_features.py)
+VLM_REVISION = "4cde9d208e19519c36917aa170fffc7e381aa0ad"  # the snapshot every published feature cache was built with
+JPEG_QUALITY = 90
 N_VLM_LAYERS = 16
 import os
-IMG_RES = int(os.environ.get("XEMB_RES", "256"))
+IMG_RES = int(os.environ.get("XEMB_RES", "384"))
 FEAT_DIR = "data/features" if IMG_RES == 256 else f"data/features_r{IMG_RES}"
 BLANK_INSTRUCTION = "<blank>"
+
+
+def preprocessing() -> dict:
+    """Settings a checkpoint depends on. Stored in the checkpoint and checked at evaluation
+    (the vla-evaluation-harness paper, arXiv 2603.13966, found silent preprocessing mismatches shift scores widely)."""
+    return dict(img_res=IMG_RES, backbone=VLM_ID, revision=VLM_REVISION, n_vlm_layers=N_VLM_LAYERS, jpeg_quality=JPEG_QUALITY)
 
 
 class FrozenBackbone:
     def __init__(self, device="mps", dtype=torch.float16):
         from transformers import AutoModelForImageTextToText, AutoTokenizer
-        m = AutoModelForImageTextToText.from_pretrained(VLM_ID, dtype=dtype).eval()
+        m = AutoModelForImageTextToText.from_pretrained(VLM_ID, revision=VLM_REVISION, dtype=dtype).eval()
         self.vlm = m.model.to(device)
         for p in self.vlm.parameters():
             p.requires_grad_(False)
-        self.tok = AutoTokenizer.from_pretrained(VLM_ID)
+        self.tok = AutoTokenizer.from_pretrained(VLM_ID, revision=VLM_REVISION)
         self.device, self.dtype = device, dtype
 
     @torch.no_grad()

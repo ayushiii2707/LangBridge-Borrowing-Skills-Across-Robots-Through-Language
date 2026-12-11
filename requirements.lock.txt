@@ -57,7 +57,6 @@ num2words==0.5.14
 numba==0.68.1
 numpy==2.2.6
 omegaconf==2.3.1
-opencv-python==5.1.0.95
 opencv-python-headless==4.13.0.92
 packaging==26.4
 pandas==2.3.3

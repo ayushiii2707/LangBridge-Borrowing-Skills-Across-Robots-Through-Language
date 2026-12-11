@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from xemb.backbone import FrozenBackbone, FEAT_DIR, IMG_RES  # noqa: E402
 from xemb.data import select_episodes, combo_idx, CHUNK  # noqa: E402
 from xemb.env import COMBOS, decode_jpeg  # noqa: E402
-from xemb.policy import XEmbPolicy, masked_huber  # noqa: E402
+from xemb.policy import XEmbPolicy, load_policy_state, masked_huber  # noqa: E402
 from scripts.train import fit_norm, DEV  # noqa: E402
 
 
@@ -173,7 +173,7 @@ def verify_reload(run, tok, msk):
         add_lora(bb, ck["lora_cfg"]["r"], ck["lora_cfg"]["alpha"])
         miss = bb.vlm.vision_model.load_state_dict({k: v for k, v in ck["lora_state"].items()}, strict=False)
         assert not [k for k in miss.unexpected_keys if "lora_" in k], miss.unexpected_keys
-    pol = XEmbPolicy(**ck["cfg"]).to(DEV); pol.load_state_dict(ck["state"]); pol.eval()
+    pol = load_policy_state(ck).to(DEV).eval()
     fixed = pd.batch(ref["idx"], tok, msk, DEV)
     with torch.no_grad():
         out = pol(encode(bb, fixed["frames"], False), fixed["txt"], fixed["txt_mask"], fixed["prop"], fixed["emb"]).cpu()

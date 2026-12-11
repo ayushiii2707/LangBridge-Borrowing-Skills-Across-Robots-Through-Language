@@ -77,9 +77,10 @@ CAMERA_TARGET = np.array([0.12, 0.0, 0.80])
 
 
 class TwoCubeTrays(ManipulationEnv):
-    def __init__(self, robots, img_size=128, use_camera_obs=True, **kw):
+    def __init__(self, robots, img_size=128, use_camera_obs=True, distractor=False, **kw):
         cfg = load_controller_config(default_controller="OSC_POSITION")
         self.img_size = img_size
+        self.distractor = distractor      # a third, green block that is seen but never touched
         super().__init__(
             robots=robots,
             controller_configs=cfg,
@@ -120,6 +121,11 @@ class TwoCubeTrays(ManipulationEnv):
                 body.append(new_geom(name=f"{name}_tray_wall{i}", type="box", size=[sx, sy, TRAY_WALL_H / 2],
                                      pos=[dx, dy, TRAY_WALL_H / 2], rgba=grey, group=1))
             arena.worldbody.append(body)
+        if self.distractor:
+            body = new_body(name="distractor", pos=[0, 0, top + CUBE_HALF])
+            body.append(new_geom(name="distractor_geom", type="box", size=[CUBE_HALF] * 3, rgba=[0.1, 0.7, 0.2, 1],
+                                 group=1, contype="0", conaffinity="0"))
+            arena.worldbody.append(body)
         self.cubes = {
             "red": BoxObject(name="red_cube", size=[CUBE_HALF] * 3, rgba=[0.85, 0.1, 0.1, 1], density=500),
             "blue": BoxObject(name="blue_cube", size=[CUBE_HALF] * 3, rgba=[0.1, 0.2, 0.85, 1], density=500),
@@ -156,6 +162,13 @@ class TwoCubeTrays(ManipulationEnv):
         z = TABLE_OFFSET[2] + CUBE_HALF + 0.001
         for k, xy in (("red", layout.red_xy), ("blue", layout.blue_xy)):
             self.sim.data.set_joint_qpos(self.cubes[k].joints[0], np.array([xy[0], xy[1], z, 1, 0, 0, 0]))
+        if self.distractor:   # deterministic per layout, clear of both cubes; physics and state hash are unchanged
+            rng = np.random.default_rng(layout.seed + 7)
+            while True:
+                p = np.array([rng.uniform(*SPAWN_X), rng.uniform(*SPAWN_Y)])
+                if min(np.linalg.norm(p - layout.red_xy), np.linalg.norm(p - layout.blue_xy)) >= MIN_CUBE_SEP:
+                    break
+            self.sim.model.body_pos[self.sim.model.body_name2id("distractor")][:2] = p
         self.sim.data.qvel[:] = 0
         self.sim.forward()
         for _ in range(5):  # let cubes settle without moving the robot
@@ -211,6 +224,7 @@ class Evaluator:
         self.success = False
         self.ever_grasped = False
         self.other_ever_grasped = False
+        self.first_grasped = None      # which cube the gripper closed on first: the cleanest signal of what the policy chose
         self.other_start = env.cube_pos(self.other).copy()
         self.steps = 0
 
@@ -219,7 +233,10 @@ class Evaluator:
         self.steps += 1
         g = e.is_grasped(self.color)
         self.ever_grasped |= g
-        self.other_ever_grasped |= e.is_grasped(self.other)
+        g_other = e.is_grasped(self.other)
+        self.other_ever_grasped |= g_other
+        if self.first_grasped is None and (g or g_other):
+            self.first_grasped = self.color if g else self.other
         ok = (e.in_tray(self.color) == self.tray and not g and np.linalg.norm(e.cube_vel(self.color)) < 0.02)
         self.settled = self.settled + 1 if ok else 0
         if self.settled >= SETTLE_STEPS:
@@ -228,9 +245,11 @@ class Evaluator:
 
     def labels(self) -> dict:
         e = self.env
+        moved_other = bool(np.linalg.norm(e.cube_pos(self.other)[:2] - self.other_start[:2]) > 0.03)
+        causes = dict(target_ever_grasped=bool(self.ever_grasped), other_ever_grasped=bool(self.other_ever_grasped),
+                      other_moved=moved_other, other_in_tray=e.in_tray(self.other) is not None, first_grasped=self.first_grasped)
         if self.success:
-            return dict(success=True, wrong_object=False, wrong_tray=False, no_grasp=False, dropped=False, timeout=False, primary="success")
-        moved_other = np.linalg.norm(e.cube_pos(self.other)[:2] - self.other_start[:2]) > 0.03
+            return dict(success=True, wrong_object=False, wrong_tray=False, no_grasp=False, dropped=False, timeout=False, primary="success", **causes)
         wrong_object = bool(self.other_ever_grasped or e.in_tray(self.other) is not None or moved_other)
         final_tray = e.in_tray(self.color)
         wrong_tray = final_tray is not None and final_tray != self.tray
@@ -238,7 +257,7 @@ class Evaluator:
         dropped = self.ever_grasped and final_tray is None and not e.is_grasped(self.color)
         timeout = not (wrong_object or wrong_tray or no_grasp or dropped)
         lab = dict(success=False, wrong_object=wrong_object, wrong_tray=bool(wrong_tray), no_grasp=bool(no_grasp),
-                   dropped=bool(dropped), timeout=bool(timeout))
+                   dropped=bool(dropped), timeout=bool(timeout), **causes)
         for k in ("wrong_object", "wrong_tray", "dropped", "no_grasp", "timeout"):
             if lab[k]:
                 lab["primary"] = k

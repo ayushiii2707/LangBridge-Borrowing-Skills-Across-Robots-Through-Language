@@ -5,6 +5,7 @@
 #
 #   scripts/sweep.sh [stage ...]    stages: data core extras language dose layouts cells
 #
+# Each seed now gets its own label scrambling; the published v1/lite runs all used SHUFFLE_SEED=12345.
 # Every stage is resumable (finished runs and evaluations are skipped) and ordered so that stopping at any
 # point leaves complete seed blocks: all conditions of seed 17, then seed 29, and so on. The analysis reports
 # exactly the seeds that finished. One training at a time.
@@ -29,9 +30,9 @@ mkdir -p logs
 
 run() {  # name seed [extra train args...]   (name = run folder: condition plus suffixes)
   local name=$1 seed=$2; shift 2
-  local cond=${name%%_p[0-9]*}; cond=${cond%%_s[0-9]*lay}; cond=${cond%_idtext}; cond=${cond%_para}
+  local cond=${name%%_p[0-9]*}; cond=${cond%%_s[0-9]*lay}; cond=${cond%_idtext}; cond=${cond%_para}; cond=${cond%_flow}
   local d="$ROOT/${HO/,/-}/b0/$name/s$seed"
-  [ -f "$d/train_log.json" ] || python -W ignore scripts/train.py --data "$DATA" --condition "$cond" --seed "$seed" --heldout "$HO" --steps "$STEPS" $ARCH "$@" >> logs/train_$DATA.log 2>&1
+  [ -f "$d/train_log.json" ] || python -W ignore scripts/train.py --data "$DATA" --condition "$cond" --seed "$seed" --heldout "$HO" --steps "$STEPS" --shuffle_seed "${SHUFFLE_SEED:-$seed}" $ARCH "$@" >> logs/train_$DATA.log 2>&1
   local tag="test_Sawyer_${INFIX}${HO/,/-}_b0_${name}_s${seed}"
   [ -f "$d/train_log.json" ] || { echo "$(date +%T) FAILED train $name s$seed" >> logs/progress_$DATA.log; return; }
   [ -f "results/rollouts/$tag.jsonl" ] || python -W ignore scripts/evaluate.py --run "$d" --n_layouts "$NL" --group 12 $HOONLY 2>&1 | tail -1 >> logs/eval_$DATA.log

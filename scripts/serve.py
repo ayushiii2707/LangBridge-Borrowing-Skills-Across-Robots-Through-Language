@@ -25,7 +25,7 @@ import torch
 from xemb.backbone import FEAT_DIR, FrozenBackbone  # noqa: E402
 from xemb.data import BLANK  # noqa: E402
 from xemb.env import COMBOS, HORIZON, Evaluator, Layout, TwoCubeTrays, SPAWN_X, SPAWN_Y, image, jpeg_roundtrip, proprio  # noqa: E402
-from xemb.policy import EXEC, XEmbPolicy  # noqa: E402
+from xemb.policy import EXEC, load_policy_state  # noqa: E402
 
 DEV = "cpu"
 _q = queue.Queue()
@@ -95,7 +95,7 @@ def get_models(run):
         t = torch.load(f"{FEAT_DIR}/text.pt"); _state["text"] = (t["tokens"].float(), t["mask"])
     if run not in _state["pol"]:
         ck = torch.load(f"{run}/best.pt", map_location="cpu")
-        m = XEmbPolicy(**ck["cfg"]).to(DEV); m.load_state_dict(ck["state"]); m.eval()
+        m = load_policy_state(ck).to(DEV).eval()
         cond = json.load(open(f"{run}/train_log.json"))["args"]["condition"]
         _state["pol"][run] = (m, cond)
     return _state["bb"], _state["text"], _state["pol"][run]
@@ -110,7 +110,7 @@ def make_layout(d):
 
 
 def recorded(run, layout_id, instr):
-    f = "results/rollouts/test_Sawyer_" + run.replace("runs/", "").replace("/", "_") + ".jsonl"
+    f = "results/rollouts/test_Sawyer_" + run.replace("runs_lite/", "lite/").replace("runs/", "").replace("/", "_") + ".jsonl"
     if not os.path.exists(f): return None
     for l in open(f):
         r = json.loads(l)
@@ -132,7 +132,7 @@ def do_rollout(job, d):
             with torch.no_grad():
                 vis = bb.encode_images(img[None]).float()
                 prop = torch.from_numpy(proprio(obs)[None]).to(DEV); emb = torch.ones(1, dtype=torch.long, device=DEV)
-                act = pol.denorm(pol(vis, tt[ti].to(DEV), tm[ti].to(DEV), prop, emb, None), emb).clamp(-1, 1).cpu().numpy()[0]
+                act = pol.denorm(pol.predict(vis, tt[ti].to(DEV), tm[ti].to(DEV), prop, emb, None), emb).clamp(-1, 1).cpu().numpy()[0]
             q = list(act[:EXEC])
         job["frames"].append(jpg(image(obs), 72)); job["step"] = step + 1
         obs, *_ = env.step(q.pop(0))
@@ -144,6 +144,10 @@ def do_rollout(job, d):
 
 
 def start_job(d):
+    if d.get("run") not in {r["run"] for r in meta()["runs"]}:   # only runs found on disk, never a caller-chosen path
+        raise ValueError("unknown run")
+    while len(JOBS) >= 20:
+        JOBS.pop(next(iter(JOBS)))
     jid = uuid.uuid4().hex[:8]; job = dict(status="queued", frames=[], step=0, result=None, recorded=None, error=None, meta=d); JOBS[jid] = job
     # On macOS a server launched without a GUI-capable renderer can block while
     # creating the first MuJoCo context. Do not leave the browser indefinitely
@@ -166,9 +170,9 @@ def start_job(d):
 
 def meta():
     runs = []
-    for p in sorted(glob.glob("runs/red-right/b0/*/s*/best.pt")):
+    for p in sorted(glob.glob("runs/red-right/b0/*/s*/best.pt")) + sorted(glob.glob("runs_lite/red-right/b0/*/s*/best.pt")):
         run = os.path.dirname(p); parts = run.split("/")
-        runs.append(dict(run=run, condition=parts[3], seed=int(parts[4][1:])))
+        runs.append(dict(run=run, condition=parts[3], seed=int(parts[4][1:]), data="lite" if parts[0] == "runs_lite" else "v1"))
     return dict(runs=runs, layouts=[dict(id=L["layout_id"], red=L["red_xy"], blue=L["blue_xy"]) for L in LAY],
                 spawn=dict(x=SPAWN_X, y=SPAWN_Y), instructions=[f"{c}->{t}" for c, t in COMBOS], heldout="red->right",
                 device=DEV, horizon=HORIZON, training_running=bool(subprocess.run(["pgrep", "-f", "scripts/train.py"], capture_output=True).stdout))
@@ -203,7 +207,7 @@ def sha(path):
 
 def audit():
     rows = []
-    for f in sorted(glob.glob("results/rollouts/test_Sawyer_red-right_b0_*.jsonl")):
+    for f in sorted(glob.glob("results/rollouts/test_Sawyer_*red-right_b0_*.jsonl")):
         r = [json.loads(l) for l in open(f)]; h = [x for x in r if x["is_heldout"]]; se = [x for x in r if not x["is_heldout"]]
         rows.append(dict(file=os.path.basename(f), n=len(r), held=sum(x["success"] for x in h), held_n=len(h), seen=sum(x["success"] for x in se),
                          seen_n=len(se), sha256=sha(f)[:16]))
@@ -226,6 +230,11 @@ class H(SimpleHTTPRequestHandler):
             return self._send(dict(status=j["status"], step=j["step"], frames=j["frames"][cur:], next=len(j["frames"]), result=j["result"], recorded=j["recorded"], error=j["error"]))
         return super().do_GET()
     def do_POST(self):
+        # same-origin only: another web page open in the browser must not be able to drive the simulator
+        local = {"localhost", "127.0.0.1"}
+        origin = self.headers.get("Origin")
+        if self.headers.get("Host", "").split(":")[0] not in local or (origin and origin.split("//")[-1].split(":")[0] not in local):
+            return self._send(dict(error="forbidden"), 403)
         d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}"); p = self.path
         try:
             if p == "/api/rollout": return self._send(dict(job=start_job(d)))

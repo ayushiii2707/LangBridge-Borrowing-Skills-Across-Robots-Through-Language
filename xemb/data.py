@@ -70,7 +70,7 @@ class Pool:
                     target=self.chunk[idx].to(device), mask=self.mask[idx].to(device))
 
 
-def build_pools(condition, heldout, budget, manifest="data/manifests/train_episodes.json", n_panda_layouts=None, n_sawyer_layouts=None):
+def build_pools(condition, heldout, budget, manifest="data/manifests/train_episodes.json", n_panda_layouts=None, n_sawyer_layouts=None, shuffle_seed=12345):
     """n_panda_layouts: use only the first n Panda layouts (4 episodes each) for the dose-response study.
     n_sawyer_layouts: use only the first n Sawyer training layouts (layout-diversity study, H6)."""
     man = json.load(open(manifest))
@@ -93,7 +93,8 @@ def build_pools(condition, heldout, budget, manifest="data/manifests/train_episo
         if n_panda_layouts is not None:
             keep = sorted({e["layout_id"] for e in pan})[:n_panda_layouts]
             pan = [e for e in pan if e["layout_id"] in keep]
-        lab, extra = interventions.apply(INTERVENTION[condition], [combo_idx(e) for e in pan])
+        lab, extra = interventions.apply(INTERVENTION[condition], [combo_idx(e) for e in pan], seed=shuffle_seed)
+        info["shuffle_seed"] = shuffle_seed
         info.update({f"panda_label_{k}": v for k, v in extra.items()})
         info["panda_intervention"] = INTERVENTION[condition]
         pools["panda"] = Pool(pan, lab.tolist(), emb=0)
