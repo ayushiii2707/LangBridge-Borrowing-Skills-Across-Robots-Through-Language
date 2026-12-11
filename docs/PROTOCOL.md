@@ -77,3 +77,13 @@ Anything less is reported as suggestive. H2 is the strongest mechanistic evidenc
 
 Reproducible only if the checkpoint, its training config and train log, the data manifests with hashes, the rollout logs and the
 pinned environment are available together. `scripts/validate_artifacts.py` and CI check the hashes and the published numbers.
+
+## Amendment 2026-12-11 (written after v1 and lite results were seen; v2 still not run)
+
+* **Not covered by this registration:** the `lite` tier (50 Panda layouts, d=256/4 layers, 3000 steps; dose 12/25), seeds 61 and 73 added to it
+  after three seeds had been seen, and the pooled v1 + lite contrast. All are exploratory.
+* **Scrambling:** each training seed now draws its own label permutation (`--shuffle_seed`). v1 and lite used one permutation (12345) each.
+* **Grounding endpoint:** logs now record the first grasped cube and the three causes of `wrong_object`. For v2 the primary endpoint is
+  `wrong_tray`, or `other_ever_grasped`, or `other_in_tray`; a mere bump (`other_moved`) no longer counts.
+* **Added secondary outcomes:** SafeVLA-Bench safety rate, success-but-unsafe and violation severity.
+* **Policy options** (flow head, temporal ensembling) are not part of the confirmatory design, which keeps the regression head.

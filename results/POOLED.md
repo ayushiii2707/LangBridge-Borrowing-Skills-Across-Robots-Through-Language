@@ -16,3 +16,5 @@ Sawyer on *red → right*, a task it has no demonstrations of. Same Panda trajec
 - Pooled success: **21.8%** (87/400) with correct labels, **4.5%** (18/400) with scrambled labels.
 - Mean seed-level difference **+17.2 pp**; paired t-test p = 0.016; exact sign-flip p = 0.031.
 - Correct labels ahead on 6 seeds, tied on 2, behind on 0.
+
+Limits: the two runs share layouts, test scenes and (in lite) a subset of the v1 episodes, and every scrambled arm within a run uses the same label permutation (seed 12345), so only two scramblings are represented.

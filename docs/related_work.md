@@ -44,6 +44,6 @@ VLAFlow (2607.01586, shuffled language targets). Not fully read: STAGE, ReGuide,
 
 ## Cautions carried into the design
 
-* *Template memorisation* (RoboCombine 2610.15425): the held-out string must never appear for the Sawyer. It does not (`xemb/data.py`), and the second held-out cell (Section "Secondary") guards against a one-cell fluke.
+* *Template memorisation* (RoboCombine 2610.15425): the held-out string must never appear for the Sawyer. It does not (`xemb/data.py`), and a second held-out cell (Section "Secondary") is planned to guard against a one-cell fluke; it has not been run.
 * *Action-space mismatch* (Mirage): both arms use the same Cartesian delta controller, frame and 4-D action; each has its own normalisation, state adapter and action head.
 * *Instruction predictable from the scene* (LangForce): every layout is rolled out under all four instructions from the same state, so the scene alone cannot predict the goal.

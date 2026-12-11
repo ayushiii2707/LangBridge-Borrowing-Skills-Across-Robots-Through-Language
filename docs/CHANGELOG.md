@@ -1,6 +1,6 @@
 # Changelog of the study design
 
-Entries record changes to protocol or conclusions after the first v2 run. Nothing is edited in place.
+Entries record changes to protocol or conclusions after v1. v2 has not been run. Entries are appended, not rewritten.
 
 - 2026-12-09: v2 protocol registered (`docs/PROTOCOL.md`) before any v2 training. v1 results reclassified as an exploratory pilot.
   Re-analysis of v1 logs with the motor/grounding decomposition (`results/ANALYSIS.md`) revised an earlier reading: the v1
@@ -15,3 +15,10 @@ Entries record changes to protocol or conclusions after the first v2 run. Nothin
 - 2026-12-10: Lite replication extended to 5 seeds (adds 61, 73). Pooled: `joint_correct` 15.2%, `sawyer_only` 13.2%, `joint_swap_dest` 6.4%,
   `joint_shuffled` 3.2%. The gain over `sawyer_only` is gone (+2.0 pp); correct vs shuffled (+12.0 pp) is not significant at the seed level.
 - 2026-12-10: Added a post-hoc pooled contrast (v1 + lite, 8 seeds): correct vs scrambled Panda labels, +17.2 pp (`scripts/pooled.py`).
+- 2026-12-11: Audit against four VLA benchmarks (`docs/BENCHMARK_AUDIT.md`) and corrections.
+  The 2026-12-10 entry "new data" is **wrong**: lite episodes and test layouts are a subset of v1.
+  The 2026-12-09 reading "fewer grounding errors, motor unchanged" is withdrawn: the grounding label also fires on a 3 cm bump.
+  The column "success when the arm grasped" was mislabelled; it is now computed from rollouts that grasped the requested cube.
+  Added published methods as options (`docs/METHODS.md`). No published rollout log changed.
+- 2026-12-11: Dev checks of the new options (one seed, 40 rollouts each): temporal ensembling 19/40 against 12/40; a distractor 6/40;
+  the flow-matching head 1/40 at 3000 steps. The published design keeps the regression head.

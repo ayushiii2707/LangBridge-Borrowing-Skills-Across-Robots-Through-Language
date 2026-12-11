@@ -28,12 +28,18 @@ a{color:inherit}nav{display:flex;gap:16px;flex-wrap:wrap;margin-top:24px}nav a{b
 <h1>When robot data is pooled, do the labels carry the skill?</h1>
 <p class="lede">A Franka Panda demonstrates four instructions; a Sawyer demonstrates three. We hold out <b>red cube → right tray</b> on the Sawyer, then corrupt only the Panda's instruction labels and watch what happens.</p>
 
-<div class="banner"><b>Exploratory pilot.</b> 3 seeds, 50 test layouts. Not significant on its own. The pre-registered 8-seed protocol has not been run yet. Every number on this page is computed in your browser from <code>data.js</code>, which is generated from the raw rollout logs.</div>
+<div class="banner"><b>Exploratory results.</b> The pre-registered 8-seed protocol has not been run. The first pilot (3 seeds) showed a gain from correct labels that a smaller re-run on the same layouts did not repeat.</div>
 
-<h2>What happened to the held-out instruction</h2>
+<h2>First pilot: what happened to the held-out instruction</h2>
 <table id="tbl"><thead><tr><th>Panda labels</th><th>Outcome of 150 rollouts (3 seeds × 50)</th><th>Success</th><th>Per seed</th></tr></thead><tbody></tbody></table>
-<div class="key"><span><b class="s"></b>success</span><span><b class="g"></b>grounding error: wrong cube or tray</span><span><b class="m"></b>motor error: never grasped, dropped, timeout</span></div>
-<p>Motor failure is 57–70% in every row, so the arm's reach caps success. What changes is the orange part: with correct labels the policy almost never picks the wrong cube or tray; with wrong labels it often does. That is the label effect, separated from reaching.</p>
+<div class="key"><span><b class="s"></b>success</span><span><b class="g"></b>wrong cube or tray, including a bump of the other cube</span><span><b class="m"></b>never grasped, dropped, timeout</span></div>
+<p>Most rollouts fail before a grasp, so the arm's precision caps success. The orange part also counts a mere bump, so it does not cleanly separate instruction following from clumsiness.</p>
+
+<h2>Smaller re-run: 5 seeds, same test layouts</h2>
+<table><thead><tr><th>Panda labels</th><th>Held-out success (250 rollouts)</th></tr></thead><tbody>
+<tr><td>none (Sawyer only)</td><td>13.2%</td></tr><tr><td>correct</td><td>15.2%</td></tr><tr><td>shuffled</td><td>3.2%</td></tr><tr><td>swapped destinations</td><td>6.4%</td></tr>
+</tbody></table>
+<p>Correct labels did not clearly beat having no Panda data. Combining both runs after seeing them, correct labels gave 21.8% against 4.5% for scrambled ones; that comparison is post-hoc and covers only two scramblings.</p>
 
 <h2>The interventions</h2>
 <div class="grid">
@@ -46,9 +52,10 @@ a{color:inherit}nav{display:flex;gap:16px;flex-wrap:wrap;margin-top:24px}nav a{b
 
 <h2>Honest limits</h2>
 <ul>
-<li>Seed-level paired tests with 3 seeds: correct vs shuffled p≈0.03, vs blank p≈0.12, vs Sawyer-only p≈0.22. Three seeds cannot reach p&lt;0.05 by a sign-flip test, hence v2 uses eight.</li>
+<li>Pilot seed-level paired tests with 3 seeds: correct vs shuffled p≈0.03, vs blank p≈0.12, vs Sawyer-only p≈0.22. Three seeds cannot reach p&lt;0.05 by a sign-flip test, hence v2 uses eight.</li>
 <li>Simulation, scripted-expert data, two arms, one held-out cell.</li>
 <li>The arm grasps only about a third of the time; v2 tests whether more layout diversity fixes that.</li>
+<li>Not evaluated on VLA-Arena, LIBERO or any public leaderboard.</li>
 </ul>
 
 <nav><a href="playground.html">Run the policies in the arcade</a><a href="https://github.com/ayushiii2707/LangBridge-Borrowing-Skills-Across-Robots-Through-Language">Protocol, code and logs</a></nav>

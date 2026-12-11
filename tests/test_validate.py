@@ -38,3 +38,6 @@ def test_modified_or_unrecorded_log_is_rejected(tmp_path, capsys):
     sys.argv.append("--write-manifest"); va.main(); sys.argv.remove("--write-manifest")
     (tmp_path / "results/rollouts" / name).write_text('{"is_heldout": true, "success": true}\n')
     assert "changed since it was recorded" in run(capsys)
+    sys.argv.append("--write-manifest"); assert va.main() == 1; sys.argv.remove("--write-manifest")   # cannot re-certify an edit
+    capsys.readouterr()
+    assert "changed since it was recorded" in run(capsys)

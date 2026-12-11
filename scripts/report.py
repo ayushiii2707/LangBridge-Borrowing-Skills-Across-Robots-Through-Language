@@ -20,7 +20,7 @@ def load_rows(split="test", robot="Sawyer"):
     for f in sorted(glob.glob("results/rollouts/*.jsonl")):
         for line in open(f):
             r = json.loads(line)
-            if r["split"] == split and r["robot"] == robot:
+            if r["split"] == split and r["robot"] == robot and r.get("data", "v1") == "v1":   # this report covers v1 only
                 r["_file"] = f
                 rows.append(r)
     return rows
@@ -310,8 +310,10 @@ def main(pilot_note=None):
             P(f"| {f.replace('runs/','').replace('/train_log.json','')} (interrupted, partial) | n/a | {g.get('optimizer_steps','n/a')} | n/a | {g.get('best_step','n/a')} | n/a | n/a |")
             continue
         tot += g["wall_s"]
+        h = g['heldout_action_huber_at_best']
+        h = float('nan') if h is None else h
         P(f"| {f.replace('runs/','').replace('/train_log.json','')} | {g['trainable_params']:,} | {g['optimizer_steps']} | {g['samples_per_step']} | "
-          f"{g['best_step']} | {g['wall_s']/60:.1f} | {g['heldout_action_huber_at_best']:.4f} |")
+          f"{g['best_step']} | {g['wall_s']/60:.1f} | {h:.4f} |")
     P(f"\nTotal training wall-clock: {tot/3600:.2f} h on one Apple M2 GPU (MPS); GPU-hours ≈ wall-clock hours. "
       "Feature caching and evaluation time are reported in `results/compute.json` when present.\n")
     lat = "results/bench/latency.json"

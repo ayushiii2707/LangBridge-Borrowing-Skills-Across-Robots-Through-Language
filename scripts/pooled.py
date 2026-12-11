@@ -34,7 +34,9 @@ def report():
     a, n, b, m = tot
     lines += ["", f"- Pooled success: **{100*a/n:.1f}%** ({a}/{n}) with correct labels, **{100*b/m:.1f}%** ({b}/{m}) with scrambled labels.",
               f"- Mean seed-level difference **{d.mean():+.1f} pp**; paired t-test p = {stats.ttest_1samp(d, 0).pvalue:.3f}; exact sign-flip p = {flip:.3f}.",
-              f"- Correct labels ahead on {(d > 0).sum()} seeds, tied on {(d == 0).sum()}, behind on {(d < 0).sum()}.", ""]
+              f"- Correct labels ahead on {(d > 0).sum()} seeds, tied on {(d == 0).sum()}, behind on {(d < 0).sum()}.", "",
+              "Limits: the two runs share layouts, test scenes and (in lite) a subset of the v1 episodes, and every scrambled arm within a run uses the "
+              "same label permutation (seed 12345), so only two scramblings are represented.", ""]
     return "\n".join(lines)
 
 

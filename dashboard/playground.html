@@ -63,7 +63,7 @@ code{background:rgba(5,4,15,.6);padding:1px 6px;border-radius:5px;font:12.5px va
 <section class="arcade-intro"><span class="chip ok" id="runtimeBadge">CHECKING RUNTIME</span><h1>The <span class="grad">arcade</span>.</h1>
 <p class="sub" id="arcadeCopy">Four game modes, all running the <b>real simulator and the real trained policies</b> on your machine. Watch a robot play, put conditions head to head on the same scene, grab the controls yourself, or audit every number from the raw logs. Success scores <b>1000 + speed bonus</b>.</p></section>
 
-<div id="offline" class="warn hidden"><b>Playground server not running.</b> This page needs the local simulator. In the project folder run <code>python scripts/serve.py</code> and open <code>http://localhost:8770/playground.html</code>. The <a href="index.html" style="color:var(--m)">results page</a> works without it.</div>
+<div id="offline" class="warn hidden"><b>Playground server not running.</b> This page needs the local simulator. In the project folder run <code>python scripts/serve.py</code> and open <code>http://localhost:8765/playground.html</code>. The <a href="index.html" style="color:var(--m)">results page</a> works without it.</div>
 
 <div id="app" class="hidden">
 <div class="tabs" id="tabs"><div class="tab on" data-t="run">WATCH A ROBOT</div><div class="tab" data-t="cmp">VERSUS</div><div class="tab" data-t="tele">YOU DRIVE</div><div class="tab" data-t="aud">AUDIT</div></div>
@@ -108,8 +108,8 @@ code{background:rgba(5,4,15,.6);padding:1px 6px;border-radius:5px;font:12.5px va
 <script>
 const $=s=>document.querySelector(s); let META=null, mode="run", busy=false, PRE=null, REPLAY=false;
 async function api(p,b){const r=await fetch(p,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}:{});if(!r.ok){let e={};try{e=await r.json()}catch(_){}throw new Error(e.error||r.status)}return r.json()}
-const LBL={sawyer_only:"Sawyer only",joint_correct:"Joint · correct labels",joint_shuffled:"Joint · shuffled labels",joint_blank:"Joint · blank labels",vision_only:"Vision only",sawyer_only_matched:"Sawyer only · matched compute"};
-const name=r=>`${LBL[r.condition]||r.condition} · seed ${r.seed}`;
+const LBL={sawyer_only:"Sawyer only",joint_correct:"Joint · correct labels",joint_shuffled:"Joint · shuffled labels",joint_blank:"Joint · blank labels",vision_only:"Vision only",joint_swap_dest:"Joint · swapped destinations",joint_correct_flow:"Joint · correct labels · flow head",sawyer_only_matched:"Sawyer only · matched compute"};
+const name=r=>`${LBL[r.condition]||r.condition} · seed ${r.seed}${r.data==="lite"?" · lite":""}`;
 const lays=()=>$("#lay").value, ins=()=>$("#ins").value;
 function payload(extra={}){const o={layout_id:lays(),instruction:ins(),...extra};if(lays()==="custom"){o.custom=true;o.red=[val("rx"),val("ry")];o.blue=[val("bx"),val("by")]}return o}
 async function init(){
@@ -171,7 +171,10 @@ async function go(){if(busy)return;busy=true;$("#go").disabled=true;
    for(let i=0;i<runs.length;i++){const j=await runJob(payload({run:runs[i]}),$("#ci"+i),$("#cb"+i),$("#cp"+i));$("#cb"+i).className="badge "+(j.result.success?"ok":"bad");$("#cb"+i).textContent=j.result.success?"success":"fail";$("#cr"+i).innerHTML=verdict(j)}}
  }catch(e){const t=mode==="cmp"?$("#cmpGrid"):$("#res0");t.insertAdjacentHTML("beforeend",`<div class="res bad">${e.message}</div>`)}
  busy=false;$("#go").disabled=false}
-function replayCard(run){const p=run.split("/"),cond=p[3],seed=+p[4].slice(1),cell=window.DATA.cells[cond+"/"+seed],rate=cell?((100*cell.held/cell.held_n).toFixed(1)+"%"):"not run",ok=cond==="joint_correct",clip=ok?"demo_success.mp4":"demo_failure.mp4";return `<div class="card"><h3>${LBL[cond]||cond} · seed ${seed}</h3><div class="view" style="aspect-ratio:16/9"><video controls muted loop autoplay playsinline src="media/${clip}"></video><span class="badge ${ok?"ok":"bad"}">${ok?"recorded success":"recorded failure"}</span></div><div class="res">Held-out <b>red → right</b>: <span class="${ok?"ok":"bad"}">${rate}</span> across ${cell?.held_n||0} saved rollouts.<br><small>Representative recorded clip; it is not a fresh policy run.</small></div></div>`}
+function replayCard(run){const p=run.split("/"),cond=p[3],seed=+p[4].slice(1),cell=window.DATA.cells[cond+"/"+seed],rate=cell?((100*cell.held/cell.held_n).toFixed(1)+"%"):"not run";
+// Both committed clips were recorded from one model (Sawyer only, seed 17), so they are shown for that run alone.
+const clips=cond==="sawyer_only"&&seed===17?[["demo_success.mp4","layout T033 · all 4 instructions succeeded"],["demo_failure.mp4","layout T003 · all 4 instructions failed"]].map(([c,t])=>`<div class="view" style="aspect-ratio:16/9"><video controls muted loop autoplay playsinline src="media/${c}"></video><span class="badge">${t}</span></div>`).join(""):`<div class="note">No clip was recorded for this model.</div>`;
+return `<div class="card"><h3>${LBL[cond]||cond} · seed ${seed}</h3>${clips}<div class="res">Held-out <b>red → right</b>: <b>${rate}</b> across ${cell?.held_n||0} saved rollouts.</div></div>`}
 function replay(){if(mode==="cmp"){const runs=[...document.querySelectorAll("#cmpList input:checked")].map(x=>x.value);$("#cmpGrid").innerHTML=runs.map(replayCard).join("");return}$("#pRun").innerHTML=replayCard($("#run").value)}
 // ---- teleop
 let T=null,keys=new Set(),grip=-1,tbusy=false,timer=null;

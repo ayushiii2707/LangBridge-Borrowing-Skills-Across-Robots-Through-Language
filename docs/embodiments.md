@@ -31,7 +31,7 @@ Policy proprioception (9-D): eef position (3), eef quaternion (4), gripper joint
   The trays are identical grey boxes (inner 12 × 12 cm, 3 cm walls), so only position distinguishes them.
 - Cubes: 4 cm, red and blue, spawned independently and uniformly in x ∈ [0.00, 0.17], y ∈ [−0.12, 0.12],
   ≥ 8 cm apart. Colour is independent of location.
-- Shared camera `sharedview`: pos (−0.12, 0, 1.85), looking at (0.12, 0, 0.80), fovy 38°, 256 × 256 px.
+- Shared camera `sharedview`: pos (−0.12, 0, 1.85), looking at (0.12, 0, 0.80), fovy 38°, rendered and stored at 384 × 384 px.
   It sits above and slightly behind the workspace, so **scene-left (+y) is image-left**
   (`docs/camera_check.png`: left panel Panda, right panel Sawyer, same layout).
 
@@ -58,7 +58,9 @@ Policy proprioception (9-D): eef position (3), eef quaternion (4), gripper joint
    Fix: `set_layout()` zeroes the accumulator (the fresh-env value), and `state_hash()` now includes it.
    A reused env now hashes identically to a fresh env on both arms. All v1 episodes, features, runs
    and rollouts were discarded. Data v2 was re-collected with the fix, and frames are now stored at 384 px.
-   v1 manifests are kept in `data/_invalid_v1/` for the record. Pilot numbers reported earlier were v1 and are void.
+   The pre-fix files were not kept in the repository; numbers reported from them are void.
+   Note on names: "v1/v2" in this paragraph are the pre-fix and post-fix data. In the rest of the repository, "v1", "lite" and "v2"
+   are the layout splits in `xemb/splits.py`, all of them post-fix.
 
 ## Success (privileged, evaluator only)
 

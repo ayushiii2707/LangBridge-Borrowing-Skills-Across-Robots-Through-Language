@@ -12,3 +12,5 @@ results/pilot/
 results/_invalid_v1_rollouts/
 .DS_Store
 results/libero/**/videos/
+runs_*/**/*.pt
+results/trajectories/

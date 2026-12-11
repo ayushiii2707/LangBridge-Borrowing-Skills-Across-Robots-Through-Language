@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_MANIFESTS = {
     "train_episodes.json": "96a0e825d555da06926002c9e6e2ff6f2d66e3d09f2a7d3304cbe5ae5387b5f6",
     "eval_layouts.json": "ded01bd7661a7bb9f0c776454c770222d32c79544f9d44c1aee9dec88ced43e8",
+    "train_episodes_lite.json": "6b4d8cc78ae2015c27d275d0cdbe7acbfd14df1f49fd85b67c3f8718240cffdb",
+    "eval_layouts_lite.json": "5d2552e0e01a37e2ef946f2ce9ff31333cf7d094bc8ace93a8ec0906f56c20d7",
 }
 
 
@@ -42,6 +44,13 @@ def rollout_hashes() -> dict[str, str]:
 def main() -> int:
     errors: list[str] = []
     if "--write-manifest" in sys.argv:
+        # append-only: new logs get recorded, but an already recorded log that changed or vanished is not silently re-certified
+        old = dict(line.split("  ", 1)[::-1] for line in MANIFEST.read_text().splitlines()) if MANIFEST.exists() else {}
+        now = rollout_hashes()
+        changed = sorted(n for n, h in old.items() if now.get(n) != h)
+        if changed and "--force" not in sys.argv:
+            print("refusing to re-record changed or missing logs (use --force deliberately):", *changed, sep="\n  - ")
+            return 1
         MANIFEST.write_text("".join(f"{h}  {n}\n" for n, h in rollout_hashes().items()))
         print(f"wrote {MANIFEST.relative_to(ROOT)} ({len(rollout_hashes())} files)")
         return 0
