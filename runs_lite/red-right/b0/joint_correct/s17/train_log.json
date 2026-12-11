@@ -78,42 +78,42 @@
    "step": 500,
    "train_loss": 0.058206964284181595,
    "dev_seen_huber": 0.05214697355549316,
-   "test_heldout_huber": NaN,
+   "test_heldout_huber": null,
    "t": 101.7224600315094
   },
   {
    "step": 1000,
    "train_loss": 0.046546634286642075,
    "dev_seen_huber": 0.03976730187706584,
-   "test_heldout_huber": NaN,
+   "test_heldout_huber": null,
    "t": 212.88333010673523
   },
   {
    "step": 1500,
    "train_loss": 0.030392050743103027,
    "dev_seen_huber": 0.031446493577274234,
-   "test_heldout_huber": NaN,
+   "test_heldout_huber": null,
    "t": 348.9500548839569
   },
   {
    "step": 2000,
    "train_loss": 0.02790621668100357,
    "dev_seen_huber": 0.02877420831338974,
-   "test_heldout_huber": NaN,
+   "test_heldout_huber": null,
    "t": 464.58376121520996
   },
   {
    "step": 2500,
    "train_loss": 0.027958832681179047,
    "dev_seen_huber": 0.024247809167101387,
-   "test_heldout_huber": NaN,
+   "test_heldout_huber": null,
    "t": 590.0811080932617
   },
   {
    "step": 3000,
    "train_loss": 0.02612052857875824,
    "dev_seen_huber": 0.022428153875813938,
-   "test_heldout_huber": NaN,
+   "test_heldout_huber": null,
    "t": 700.7289719581604
   }
  ],
@@ -123,5 +123,5 @@
  "samples_per_step": 128,
  "wall_s": 701.3361630439758,
  "mps_driver_alloc_mb_end": 2162.828125,
- "heldout_action_huber_at_best": NaN
+ "heldout_action_huber_at_best": null
 }
