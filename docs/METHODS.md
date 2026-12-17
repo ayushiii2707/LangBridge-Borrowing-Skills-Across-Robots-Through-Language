@@ -70,7 +70,7 @@ mostly imprecise reaching, not choosing the wrong object.
 | Partly | 4 (new logs only), 6 (disclosed; new runs scramble per seed), 11 (ensembling helped on dev; not yet run on test; flow head did not help), 13 (amendment records it), 18 and 21 (distractor and wording probes, no suites or levels), 32 (key percentages now tested), 34 (loading and new methods tested; referee and expert not), 38 (duplicate removed; install not verified) |
 | Open: needs training runs | 10 (ID baseline, unseen wordings), 14 (controls), 15 (more held-out cells), 16 (more seeds) |
 | Open: needs a port and a GPU | 17, 19, 20, 22, 26, 27, and any official score on the four benchmarks |
-| Open: needs your decision | 35 (push so CI runs), 36 (where to publish weights), 39 (packaging), 40 (licence and citation file), 47 (keep side experiments), 48 (old files in `main`, stale branch) |
+| Open: needs your decision | 35 (push so CI runs), 36 (where to publish weights), 39 (packaging), 40 (citation file; the MIT licence was added 2026-12-18), 47 (keep side experiments), 48 (old files in `main`, stale branch) |
 
 Not implemented although supported by the literature: a **wrist camera** (observation spaces were among the factors studied by
 robomimic, [2108.03298](https://arxiv.org/abs/2108.03298)). It needs re-rendered data and a second feature cache that does not fit this machine's memory.

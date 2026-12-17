@@ -62,7 +62,7 @@ This is not an independent replication: its episodes are a subset of v1 and its 
 | `joint_swap_dest` | 5 | 6.4% (16/250) | 26.4% | 67.2% | 80% (16/20) |
 <!-- RESULTS:lite:END -->
 
-**Correct Panda labels did not clearly beat having no Panda data.** `joint_correct` averaged 15.2% and `sawyer_only` 13.2% (+2.0 pp, bootstrap 95% CI -15.6 to +19.6), so the v1 gain over the Sawyer-only baseline did not replicate. The promising seed 17 (21/50 against 0/50 for wrong labels) was an outlier. Correct labels were never worse than shuffled labels on any seed (+42, 0, 0, +6, +12 pp; mean +12.0, bootstrap CI +0.4 to +28.8), but the seed-level tests do not reach significance (paired t p = 0.20, exact sign-flip p = 0.25), so this is a lead to test, not a finding (`results/ANALYSIS_lite.md`). About 64-67% of rollouts in every condition end in a motor failure, and one condition ranges from 0% to 38% across seeds.
+**Correct Panda labels did not clearly beat having no Panda data.** `joint_correct` averaged 15.2% and `sawyer_only` 13.2% (+2.0 pp, bootstrap 95% CI -14.8 to +19.2), so the v1 gain over the Sawyer-only baseline did not replicate. The promising seed 17 (21/50 against 0/50 for wrong labels) was an outlier. Correct labels were never worse than shuffled labels on any seed (+42, 0, 0, +6, +12 pp; mean +12.0, bootstrap CI +0.4 to +28.8), but the seed-level tests do not reach significance (paired t p = 0.20, exact sign-flip p = 0.25), so this is a lead to test, not a finding (`results/ANALYSIS_lite.md`). About 64-67% of rollouts in every condition end in a motor failure, and one condition ranges from 0% to 38% across seeds.
 
 ## What v2 adds
 
